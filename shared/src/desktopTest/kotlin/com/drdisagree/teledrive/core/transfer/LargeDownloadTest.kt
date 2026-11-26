@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.core.transfer
 import com.drdisagree.teledrive.core.crypto.StreamCrypto
 import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
 import com.drdisagree.teledrive.core.files.AppStoragePaths
+import com.drdisagree.teledrive.core.files.PlainLocalFileAccess
 import com.drdisagree.teledrive.core.files.DownloadWriter
 import com.drdisagree.teledrive.core.files.FilePartialDownload
 import com.drdisagree.teledrive.core.files.Hashing
@@ -221,6 +222,7 @@ class LargeDownloadTest {
             ),
             apkIconUploader = ApkIconUploader(unused(), unused(), StreamCrypto(), unused(), unused()),
             localCopyDeleter = unused(),
+            localFileAccess = PlainLocalFileAccess,
             uploadVerifier = UploadVerifier(telegram, StreamCrypto(), unused())
         )
     }

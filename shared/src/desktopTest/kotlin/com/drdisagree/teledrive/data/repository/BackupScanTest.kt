@@ -5,7 +5,11 @@ import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
 import com.drdisagree.teledrive.core.files.AppStoragePaths
 import com.drdisagree.teledrive.core.files.Hashing
 import com.drdisagree.teledrive.core.files.StorageInspector
+import com.drdisagree.teledrive.core.media.MediaAlbum
+import com.drdisagree.teledrive.core.media.MediaAlbumSource
 import com.drdisagree.teledrive.core.media.MediaInfo
+import com.drdisagree.teledrive.core.media.MediaItem
+import com.drdisagree.teledrive.core.media.NoMediaAlbums
 import com.drdisagree.teledrive.core.media.MediaMetadataExtractor
 import com.drdisagree.teledrive.core.telegram.TelegramClient
 import com.drdisagree.teledrive.core.telegram.TelegramLimits
@@ -124,6 +128,101 @@ class BackupScanTest {
         assertEquals(old.id, database.fileDao().byLocalPath(path.absolutePath, TEST_CHAT)!!.id)
     }
 
+    @Test
+    fun `gallery albums become folders and a later scan queues only new media`() = runBlocking {
+        File(media, "a.jpg").writeText("a")
+        val dcim = File(root, "DCIM/Camera").apply { mkdirs() }
+        val camera = MediaAlbum(
+            name = "Camera",
+            items = listOf(
+                galleryItem("1", "IMG_1.jpg", 3, 1_000),
+                galleryItem("2", "IMG_2.jpg", 4, 2_000)
+            )
+        )
+        val source = FixedAlbums(camera)
+
+        backups(
+            exclude = null,
+            albums = source,
+            selectedFolders = setOf(dcim.absolutePath)
+        ).startBackup(BackupTrigger.MANUAL)
+
+        val folder = database.folderDao().allFolders(TEST_CHAT).firstOrNull { it.name == "Camera" }
+            ?: error(
+               "no Camera folder, have " +
+                    database.folderDao().allFolders(TEST_CHAT).map { it.name }
+            )
+        val first = database.fileDao().byLocalPath(camera.items[0].key, TEST_CHAT)!!
+        val second = database.fileDao().byLocalPath(camera.items[1].key, TEST_CHAT)!!
+        assertEquals(folder.id, first.folderId)
+        assertEquals(folder.id, second.folderId)
+        assertEquals(BackupState.QUEUED, first.backupState)
+        markAlbumBackedUp(first.id, camera.items[0])
+        markAlbumBackedUp(second.id, camera.items[1])
+
+        assertEquals(
+            AppResult.Success(null),
+            backups(
+                exclude = null,
+                albums = source,
+                selectedFolders = setOf(dcim.absolutePath)
+            ).startBackup(BackupTrigger.MANUAL)
+        )
+
+        val grown = FixedAlbums(
+            camera.copy(items = camera.items + galleryItem("3", "IMG_3.jpg", 5, 3_000))
+        )
+        val session = backups(
+            exclude = null,
+            albums = grown,
+            selectedFolders = setOf(dcim.absolutePath)
+        ).startBackup(BackupTrigger.MANUAL)
+        val id = (session as AppResult.Success).value!!
+        assertEquals(1, database.backupDao().sessionById(id)!!.totalFiles)
+        assertNull(database.fileDao().byLocalPath(grown.albums().first().items[0].key, TEST_CHAT)
+            ?.takeIf { it.messageId == null })
+    }
+
+    private suspend fun markAlbumBackedUp(fileId: String, item: MediaItem) {
+        database.backupDao().activeSession()?.let {
+            database.backupDao().setSessionStatus(it.id, BackupSessionStatus.COMPLETED, 1)
+        }
+        database.fileDao().setRemoteMapping(
+            id = fileId,
+            chatId = TEST_CHAT,
+            messageId = item.key.hashCode().toLong(),
+            remoteFileId = "r${item.key}",
+            remoteUniqueId = "u${item.key}",
+            state = BackupState.BACKED_UP,
+            encrypted = false,
+            iconFileId = null
+        )
+        database.backupDao().upsertRecord(
+            BackupRecordEntity(
+                id = "record-${item.key}",
+                sourcePath = item.key,
+                fileId = fileId,
+                sizeBytes = item.sizeBytes,
+                modifiedAt = item.modifiedAt,
+                contentHash = null,
+                backedUpAt = 1,
+                chatId = TEST_CHAT
+            )
+        )
+    }
+
+    private fun galleryItem(id: String, name: String, size: Long, modifiedAt: Long) = MediaItem(
+        key = "content://media/external/images/media/$id",
+        displayName = name,
+        sizeBytes = size,
+        modifiedAt = modifiedAt,
+        mimeType = "image/jpeg"
+    )
+
+    private class FixedAlbums(private vararg val albums: MediaAlbum) : MediaAlbumSource {
+        override suspend fun albums(): List<MediaAlbum> = albums.toList()
+    }
+
     private suspend fun markBackedUp(fileId: String, source: File) {
         database.backupDao().activeSession()?.let {
             database.backupDao().setSessionStatus(it.id, BackupSessionStatus.COMPLETED, 1)
@@ -179,7 +278,12 @@ class BackupScanTest {
         override val externalStorageRoot: File = root
     }
 
-    private fun backups(exclude: String?, capturedAt: Long? = null) = BackupRepositoryImpl(
+    private fun backups(
+        exclude: String?,
+        capturedAt: Long? = null,
+        albums: MediaAlbumSource = NoMediaAlbums,
+        selectedFolders: Set<String>? = null
+    ) = BackupRepositoryImpl(
         backupDao = database.backupDao(),
         fileDao = database.fileDao(),
         transferDao = database.transferDao(),
@@ -207,9 +311,11 @@ class BackupScanTest {
             ) = null
         },
         channelRepository = object : ChannelRepository by unused() {
-            override suspend fun backupFolders(chatId: Long) = setOf(media.absolutePath)
+            override suspend fun backupFolders(chatId: Long) =
+                selectedFolders ?: setOf(media.absolutePath)
         },
         storagePaths = paths,
+        albumSource = albums,
         dispatchers = object : DispatcherProvider {
             override val main = Dispatchers.Unconfined
             override val io = Dispatchers.IO

@@ -7,6 +7,8 @@ import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
 import com.drdisagree.teledrive.core.files.AppStoragePaths
 import com.drdisagree.teledrive.core.files.Hashing
 import com.drdisagree.teledrive.core.files.MimeTypes
+import com.drdisagree.teledrive.core.media.MediaAlbumSource
+import com.drdisagree.teledrive.core.media.MediaItem
 import com.drdisagree.teledrive.core.media.MediaMetadataExtractor
 import com.drdisagree.teledrive.core.transfer.BackupSessionTracker
 import com.drdisagree.teledrive.data.local.dao.BackupDao
@@ -56,6 +58,7 @@ class BackupRepositoryImpl(
     private val fileRepository: FileRepository,
     private val channelRepository: ChannelRepository,
     private val storagePaths: AppStoragePaths,
+    private val albumSource: MediaAlbumSource,
     private val dispatchers: DispatcherProvider
 ) : BackupRepository {
 
@@ -117,7 +120,7 @@ class BackupRepositoryImpl(
         var totalBytes = 0L
         var skipped = 0
         val reasons = mutableMapOf<BackupDecision, Int>()
-        val toBackup = mutableListOf<File>()
+        val planned = mutableListOf<PlannedUpload>()
         for (candidate in candidates) {
             if (backupDao.recordByPath(candidate.absolutePath, activeChatId) == null &&
                 (adoptLinkedUpload(candidate, activeChatId) ||
@@ -147,7 +150,9 @@ class BackupRepositoryImpl(
                 contentHashProvider = { Hashing.sha256(candidate) }
             )
             if (decision == BackupDecision.BACKUP) {
-                toBackup.add(candidate)
+                planned.add(
+                    PlannedUpload(file = candidate, media = null, folderId = null, recordKey = null)
+                )
                 totalBytes += candidate.length()
             } else {
                 skipped++
@@ -155,7 +160,50 @@ class BackupRepositoryImpl(
             }
         }
 
-        if (toBackup.isEmpty()) {
+        if (isGalleryBackup(folders)) {
+            val albums = runCatching { albumSource.albums() }
+                .onFailure { SafeLog.w(TAG, "Could not read gallery albums", it) }
+                .getOrDefault(emptyList())
+            for (album in albums) {
+                val folderId = folderPathResolver.resolveOrCreate(
+                    album.name, chatId = activeChatId
+                )
+                for (item in album.items) {
+                    val record = backupDao.recordByPath(item.key, activeChatId)
+                    val decision = decideBackupAction(
+                        candidate = ExclusionCandidate(
+                            absolutePath = item.key,
+                            sizeBytes = item.sizeBytes,
+                            mimeType = item.mimeType,
+                            isHidden = item.displayName.startsWith('.')
+                        ),
+                        modifiedAt = item.modifiedAt,
+                        existingRecord = record?.let {
+                            ExistingBackupRecord(it.sizeBytes, it.modifiedAt, it.contentHash)
+                        },
+                        exclusions = exclusions,
+                        maxFileSizeBytes = maxSizeBytes,
+                        contentHashProvider = { null }
+                    )
+                    if (decision == BackupDecision.BACKUP) {
+                        planned.add(
+                            PlannedUpload(
+                                file = null,
+                                media = item,
+                                folderId = folderId,
+                                recordKey = item.key
+                            )
+                        )
+                        totalBytes += item.sizeBytes
+                    } else {
+                        skipped++
+                        reasons[decision] = (reasons[decision] ?: 0) + 1
+                    }
+                }
+            }
+        }
+
+        if (planned.isEmpty()) {
             SafeLog.d(
                 TAG,
                 "Backup scan: nothing to do, $skipped of ${candidates.size} skipped, " +
@@ -168,16 +216,26 @@ class BackupRepositoryImpl(
             id = UUID.randomUUID().toString(),
             trigger = trigger,
             status = BackupSessionStatus.RUNNING,
-            totalFiles = toBackup.size,
+            totalFiles = planned.size,
             skippedFiles = skipped,
             totalBytes = totalBytes,
             startedAt = System.currentTimeMillis()
         )
         backupDao.upsertSession(session)
 
-        for (batch in toBackup.chunked(ENQUEUE_BATCH)) {
-            val fileIds = batch.map {
-                registerFile(it, backupFolderIdFor(it, activeChatId), activeChatId)
+        for (batch in planned.chunked(ENQUEUE_BATCH)) {
+            val fileIds = batch.map { upload ->
+                val media = upload.media
+                if (media != null) {
+                    registerAlbumFile(media, upload.folderId, activeChatId)
+                } else {
+                    val file = upload.file!!
+                    registerFile(
+                        file,
+                        upload.folderId ?: backupFolderIdFor(file, activeChatId),
+                        activeChatId
+                    )
+                }
             }
             transferRepository.enqueueBackupBatch(fileIds, session.id)
         }
@@ -186,6 +244,75 @@ class BackupRepositoryImpl(
             return AppResult.Success(null)
         }
         return AppResult.Success(session.id)
+    }
+
+    /**
+     * A gallery album is one folder, and every item keeps the gallery's own identity as its local
+     * path, so [backupDao] can tell a new shot from one already uploaded.
+     */
+    private suspend fun registerAlbumFile(
+        item: MediaItem,
+        folderId: String?,
+        chatId: Long?
+    ): String {
+        val linked = fileDao.byLocalPath(item.key, chatId)
+        if (linked?.messageId != null) fileDao.setLocalPath(linked.id, null)
+        linked?.takeIf { it.messageId == null }?.let { existing ->
+            if (existing.sizeBytes != item.sizeBytes || existing.modifiedAt != item.modifiedAt) {
+                fileDao.upsert(
+                    existing.copy(
+                        sizeBytes = item.sizeBytes,
+                        modifiedAt = item.modifiedAt.takeIf { it > 0 } ?: existing.modifiedAt,
+                        contentHash = null,
+                        width = item.width ?: existing.width,
+                        height = item.height ?: existing.height,
+                        durationMs = item.durationMs ?: existing.durationMs
+                    )
+                )
+            }
+            return existing.id
+        }
+
+        val now = System.currentTimeMillis()
+        val entity = FileEntity(
+            id = UUID.randomUUID().toString(),
+            chatId = chatId,
+            folderId = folderId,
+            name = fileDao.freeNameIn(folderId, item.displayName),
+            sizeBytes = item.sizeBytes,
+            mimeType = item.mimeType,
+            category = FileCategory.fromMimeType(item.mimeType),
+            localPath = item.key,
+            contentHash = null,
+            messageId = null,
+            remoteFileId = null,
+            remoteUniqueId = null,
+            backupState = BackupState.QUEUED,
+            width = item.width,
+            height = item.height,
+            durationMs = item.durationMs,
+            createdAt = item.capturedAt ?: item.modifiedAt.takeIf { it > 0 } ?: now,
+            modifiedAt = item.modifiedAt.takeIf { it > 0 } ?: now,
+            addedAt = now
+        )
+        fileDao.upsert(entity)
+        return entity.id
+    }
+
+    /**
+     * Album backup only applies once a gallery folder is selected, so a drive watching Documents
+     * alone does not pull in the whole camera roll.
+     */
+    private fun isGalleryBackup(folders: Set<String>): Boolean {
+        val root = storagePaths.externalStorageRoot?.absolutePath
+            ?.trimEnd('/', '\\')
+            ?.replace('\\', '/')
+            ?: return false
+        val galleryRoots = GALLERY_ROOTS.map { "$root/$it" }
+        return folders.any { folder ->
+            val path = folder.trimEnd('/', '\\').replace('\\', '/')
+            galleryRoots.any { gallery -> path == gallery || path.startsWith("$gallery/") }
+        }
     }
 
     /**
@@ -413,6 +540,13 @@ class BackupRepositoryImpl(
      */
     private fun isHiddenName(file: File): Boolean = file.name.startsWith('.')
 
+    private data class PlannedUpload(
+        val file: File?,
+        val media: MediaItem?,
+        val folderId: String?,
+        val recordKey: String?
+    )
+
     private fun storageUnreadable(): Boolean {
         val root = storagePaths.externalStorageRoot ?: return false
         return root.exists() && root.listFiles() == null
@@ -422,5 +556,8 @@ class BackupRepositoryImpl(
         private const val TAG = "BackupRepository"
         private const val ENQUEUE_BATCH = 500
         private const val VOLUME_MOUNT_ROOT = "/storage/"
+
+        /** Folders the gallery indexes, so selecting one means the user wants albums too. */
+        private val GALLERY_ROOTS = listOf("DCIM", "Pictures", "Movies")
     }
 }

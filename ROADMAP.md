@@ -53,8 +53,27 @@ O que já foi feito nesta rodada e o que faz sentido em seguida, em ordem de imp
 - O resto da navegação já era próxima do Drive: abas na barra inferior, breadcrumbs, FAB com
   *enviar arquivos / enviar pasta / nova nota*, alternância grade/lista e ordenação.
 
-## Pastas como tópicos do Telegram (feito para drives novos)
+## Backup da galeria por álbum (feito)
 
+Cada álbum da galeria do celular vira uma pasta no drive — e, em drive fórum, um tópico. O álbum
+inteiro sobe na primeira varredura e as seguintes só acrescentam mídia nova:
+
+1. **`MediaAlbumSource`** (contrato no `shared`, implementação `MediaStoreAlbumSource` no Android)
+   lê `MediaStore.Images` e `MediaStore.Video` agrupando por `BUCKET_DISPLAY_NAME`, que é o nome do
+   álbum mostrado na galeria.
+2. **Identidade = URI de conteúdo**: o `localPath` do item é
+   `content://media/external/images/media/<id>`, então `backup_records` reconhece a mesma foto mesmo
+   se ela for renomeada ou movida de pasta. Sem duplicata, sem reenvio.
+3. **`LocalFileAccess`**: o upload precisa de bytes em disco, então `ContentUriLocalFileAccess`
+   copia o stream para `cache/media-staging` e apaga a cópia no fim da transferência. O desktop usa
+   `PlainLocalFileAccess`, que devolve o próprio caminho.
+4. **Só quando faz sentido**: o backup por álbum entra quando alguma pasta escolhida está sob
+   `DCIM`, `Pictures` ou `Movies`, para um drive que só guarda documentos não puxar a galeria toda.
+5. **Sempre atualizado**: `MediaStoreWatcher` reage a mídia nova com o app aberto e o
+   `ScheduledBackupWorker` cobre o fundo; os dois chamam `startBackup`, que agora também varre
+   álbuns.
+
+## Pastas como tópicos do Telegram (feito para drives novos)
 Um único grupo, cada pasta de raiz virando um **tópico**. Implementado assim:
 
 1. **Drive novo nasce fórum.** `ensureStorageChat`/`createStorageChannel` criam

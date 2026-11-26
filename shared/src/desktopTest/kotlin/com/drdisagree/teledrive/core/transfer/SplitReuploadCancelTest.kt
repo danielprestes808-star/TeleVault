@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.core.transfer
 import com.drdisagree.teledrive.core.crypto.StreamCrypto
 import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
 import com.drdisagree.teledrive.core.files.AppStoragePaths
+import com.drdisagree.teledrive.core.files.PlainLocalFileAccess
 import com.drdisagree.teledrive.core.media.MediaPart
 import com.drdisagree.teledrive.core.media.ThumbnailStore
 import com.drdisagree.teledrive.core.telegram.TelegramClient
@@ -181,6 +182,7 @@ class SplitReuploadCancelTest {
             ),
             apkIconUploader = icons,
             localCopyDeleter = unused(),
+            localFileAccess = PlainLocalFileAccess,
             uploadVerifier = UploadVerifier(telegram, StreamCrypto(), unused())
         )
     }

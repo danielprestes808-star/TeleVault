@@ -9,6 +9,7 @@ import com.drdisagree.teledrive.core.files.DownloadWriter
 import com.drdisagree.teledrive.core.files.FileImporter
 import com.drdisagree.teledrive.core.files.Hashing
 import com.drdisagree.teledrive.core.files.LocalCopyDeleter
+import com.drdisagree.teledrive.core.files.LocalFileAccess
 import com.drdisagree.teledrive.core.files.PartialDownload
 import com.drdisagree.teledrive.core.media.ThumbnailStore
 import com.drdisagree.teledrive.core.telegram.TelegramClient
@@ -72,7 +73,8 @@ class TransferExecutor(
     private val partDownloader: PartDownloader,
     private val apkIconUploader: ApkIconUploader,
     private val localCopyDeleter: LocalCopyDeleter,
-    private val uploadVerifier: UploadVerifier
+    private val uploadVerifier: UploadVerifier,
+    private val localFileAccess: LocalFileAccess
 ) {
 
     /**
@@ -114,8 +116,17 @@ class TransferExecutor(
             ?: return TransferOutcome.Failed(messages.fileRecordMissing)
         val localPath = entity.localPath
             ?: return TransferOutcome.Failed(messages.noLocalCopy)
-        val sourceFile = File(localPath)
+        val materialized = if (localFileAccess.isIndirect(localPath)) {
+            localFileAccess.materialize(localPath)
+        } else {
+            File(localPath)
+        }
+        val sourceFile = materialized
+            ?: return TransferOutcome.Failed(messages.localFileGone)
         if (!sourceFile.exists()) return TransferOutcome.Failed(messages.localFileGone)
+        // A gallery item stores a content URI as its identity; the copy on disk is temporary.
+        val storedPath = localPath
+        val uploadSource = sourceFile.absolutePath
 
         val prefs = settingsRepository.preferences.first()
         val chatId = transfer.chatId
@@ -259,7 +270,7 @@ class TransferExecutor(
                             backupDao.upsertRecord(
                                 BackupRecordEntity(
                                     id = UUID.randomUUID().toString(),
-                                    sourcePath = localPath,
+                                    sourcePath = storedPath,
                                     fileId = entity.id,
                                     sizeBytes = uploadSize,
                                     modifiedAt = sourceFile.lastModified(),
@@ -296,6 +307,9 @@ class TransferExecutor(
             TransferOutcome.Failed(e.message, e.retryAfterSeconds)
         } finally {
             stagingFile?.delete()
+            if (uploadSource != storedPath) {
+                localFileAccess.release(storedPath, sourceFile)
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import com.drdisagree.teledrive.core.common.commonModule
 import com.drdisagree.teledrive.core.crypto.cryptoModule
 import com.drdisagree.teledrive.core.dispatchers.dispatchersModule
 import com.drdisagree.teledrive.core.files.filesModule
+import com.drdisagree.teledrive.core.files.mediaBackupModule
 import com.drdisagree.teledrive.core.files.sharedFilesModule
 import com.drdisagree.teledrive.core.logging.debugLogModule
 import com.drdisagree.teledrive.core.media.mediaModule
@@ -49,5 +50,6 @@ val appModules = listOf(
     debugLogModule,
     transferEngineModule,
     useCaseModule,
-    presentationModule
+    presentationModule,
+    mediaBackupModule
 )
