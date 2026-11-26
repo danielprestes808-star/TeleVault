@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=TeleDrive
+Name=TeleVault
 Comment=Cloud storage backed by your Telegram account
-Exec=TeleDrive
-Icon=teledrive
+Exec=TeleVault
+Icon=televault
 Categories=Network;FileTransfer;
 Terminal=false

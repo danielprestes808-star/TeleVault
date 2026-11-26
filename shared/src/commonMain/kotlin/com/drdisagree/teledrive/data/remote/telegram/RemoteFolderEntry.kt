@@ -18,6 +18,8 @@ data class RemoteFolderEntry(
     @SerialName("ct") val createdAt: Long,
     @SerialName("mt") val modifiedAt: Long,
     @SerialName("ca") val changedAt: Long? = null,
+    /** Forum topic backing this folder, when the drive is a forum and the folder sits at the root. */
+    @SerialName("tp") val topicId: Int? = null,
     @Transient val extra: Map<String, JsonElement> = emptyMap()
 ) {
     val clock: Long get() = changedAt ?: modifiedAt

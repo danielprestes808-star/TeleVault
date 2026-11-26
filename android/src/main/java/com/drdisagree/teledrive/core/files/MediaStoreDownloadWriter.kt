@@ -7,12 +7,13 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
+import com.drdisagree.teledrive.core.common.AppBrand
 import com.drdisagree.teledrive.core.common.SafeLog
 import java.io.File
 import java.io.OutputStream
 
 /**
- * Downloads/TeleDrive survives uninstall and gets indexed; MediaStore owns the entry from Android
+ * Downloads/TeleVault survives uninstall and gets indexed; MediaStore owns the entry from Android
  * 10, older releases write directly.
  */
 class MediaStoreDownloadWriter(
@@ -140,7 +141,7 @@ class MediaStoreDownloadWriter(
 
     private companion object {
         const val TAG = "DownloadWriter"
-        const val FOLDER_NAME = "TeleDrive"
+        const val FOLDER_NAME = AppBrand.NAME
         val RELATIVE_PATH = "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER_NAME"
     }
 }

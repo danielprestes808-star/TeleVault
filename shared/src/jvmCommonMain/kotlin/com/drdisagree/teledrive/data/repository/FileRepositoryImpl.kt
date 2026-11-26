@@ -6,6 +6,7 @@ import androidx.paging.PagingData
 import androidx.paging.map
 import com.drdisagree.teledrive.core.common.AppError
 import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.crypto.CryptoKeys
 import com.drdisagree.teledrive.core.crypto.StreamCrypto
 import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
@@ -294,8 +295,24 @@ class FileRepositoryImpl(
             changedAt = now
         )
         folderDao.upsert(folder)
+        // A root folder owns a forum topic when the drive is a forum, so Telegram shows it too.
+        if (parentId == null) {
+            val chatId = activeChannel.id()
+            if (chatId != null) {
+                val topicId = runCatching {
+                    if (telegramClient.isForum(chatId)) {
+                        telegramClient.createForumTopic(chatId, sanitized).topicId
+                    } else {
+                        null
+                    }
+                }.onFailure {
+                    SafeLog.w(TAG, "Could not create a topic for folder ${folder.id}", it)
+                }.getOrNull()
+                if (topicId != null) folderDao.setTopicId(folder.id, topicId)
+            }
+        }
         markFolderStateDirty()
-        return AppResult.Success(folder.toDomain())
+        return AppResult.Success((folderDao.byId(folder.id) ?: folder).toDomain())
     }
 
     override suspend fun renameFile(id: String, newName: String): AppResult<Unit> {
@@ -335,6 +352,12 @@ class FileRepositoryImpl(
             return AppResult.Failure(AppError.FolderNameTaken)
         }
         folderDao.rename(id, sanitized, System.currentTimeMillis())
+        folder.topicId?.let { topicId ->
+            val chatId = folder.chatId ?: activeChannel.id()
+            if (chatId != null) {
+                runCatching { telegramClient.editForumTopic(chatId, topicId, sanitized) }
+            }
+        }
         markFolderStateDirty()
         markFolderContentsDirty(id)
         return AppResult.Success(Unit)
@@ -466,9 +489,32 @@ class FileRepositoryImpl(
             )
         }
         folderDao.move(id, targetParentId, System.currentTimeMillis())
+        syncTopicAfterMove(id, targetParentId)
         markFolderStateDirty()
         markFolderContentsDirty(id)
         return AppResult.Success(Unit)
+    }
+
+    /**
+     * A folder moved to the root gains a topic; one moved out of the root loses it, so the forum
+     * keeps matching the folder tree. Failures never block the move itself.
+     */
+    private suspend fun syncTopicAfterMove(id: String, targetParentId: String?) {
+        val folder = folderDao.byId(id) ?: return
+        val chatId = folder.chatId ?: activeChannel.id() ?: return
+        val topicId = folder.topicId
+        when {
+            targetParentId == null && topicId == null -> runCatching {
+                if (telegramClient.isForum(chatId)) {
+                    folderDao.setTopicId(id, telegramClient.createForumTopic(chatId, folder.name).topicId)
+                }
+            }
+
+            targetParentId != null && topicId != null -> {
+                folderDao.setTopicId(id, null)
+                runCatching { telegramClient.deleteForumTopic(chatId, topicId) }
+            }
+        }
     }
 
     override fun observeReclaimableBytes(): Flow<Long> =
@@ -771,6 +817,7 @@ class FileRepositoryImpl(
     }
 
     companion object {
+        private const val TAG = "FileRepository"
         private const val MAX_FOLDER_DEPTH = 64
         private const val SQL_BATCH = 500
         private const val FOLDER_SEARCH_LIMIT = 200

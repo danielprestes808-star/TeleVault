@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
@@ -50,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -146,6 +148,7 @@ import com.drdisagree.teledrive.resources.home_saving_folder_changes
 import com.drdisagree.teledrive.resources.home_scan_now
 import com.drdisagree.teledrive.resources.home_scanning
 import com.drdisagree.teledrive.resources.home_section_favorites
+import com.drdisagree.teledrive.resources.home_search_drive
 import com.drdisagree.teledrive.resources.home_section_recent
 import com.drdisagree.teledrive.resources.home_section_storage
 import com.drdisagree.teledrive.resources.home_session_progress
@@ -177,6 +180,7 @@ fun HomeScreen(
     onOpenTrash: () -> Unit,
     onOpenChannels: () -> Unit,
     onOpenCollection: (CollectionType) -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenBackupSettings: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
     viewModel: HomeViewModel = koinViewModel()
@@ -312,6 +316,9 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item(key = "search") {
+                DriveSearchBar(onClick = onOpenSearch)
+            }
             if (state.missingPermissions.isNotEmpty()) {
                 item(key = "permissions") {
                     Column(Modifier.animateItem()) {
@@ -1040,7 +1047,42 @@ private fun backupFreshnessLabel(
     }
 }
 
+/**
+ * Drive puts its search box on the landing screen, so the first thing on Home is the way in.
+ */
+@Composable
+private fun DriveSearchBar(onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.extraLarge
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(SEARCH_ICON_SIZE)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(Res.string.home_search_drive),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 private val AVATAR_SIZE = 32.dp
+private val SEARCH_ICON_SIZE = 20.dp
 private const val RECOVERED_VISIBLE_MS = 2_000L
 private val BAR_HEIGHT = 14.dp
 private val BAR_GAP = 3.dp

@@ -19,6 +19,17 @@ interface TelegramClient {
 
     suspend fun createStorageChannel(label: String): StorageChannel
 
+    /** True when the chat is a forum supergroup, which is what enables topic folders. */
+    suspend fun isForum(chatId: Long): Boolean
+
+    suspend fun listForumTopics(chatId: Long): List<ForumTopic>
+
+    suspend fun createForumTopic(chatId: Long, name: String): ForumTopic
+
+    suspend fun editForumTopic(chatId: Long, topicId: Int, name: String)
+
+    suspend fun deleteForumTopic(chatId: Long, topicId: Int)
+
     /** Replaces a message's document in place, keeping its id and manifest. */
     suspend fun editDocument(
         chatId: Long,
@@ -89,7 +100,9 @@ interface TelegramClient {
         fileName: String,
         mimeType: String,
         caption: String,
-        thumbnailPath: String? = null
+        thumbnailPath: String? = null,
+        /** Posts the document inside a forum topic instead of the chat's main thread. */
+        topicId: Int? = null
     ): Flow<TelegramUploadEvent>
 
     /** Telegram stores one copy server side, so this costs no upload bandwidth. */

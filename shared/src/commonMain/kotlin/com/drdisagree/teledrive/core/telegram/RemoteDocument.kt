@@ -11,6 +11,8 @@ data class RemoteDocument(
     val sizeBytes: Long,
     val caption: String,
     val dateSeconds: Int,
+    /** Set when the message lives in a forum topic, which is where a root folder keeps its files. */
+    val topicId: Int? = null,
     val miniThumbnail: ByteArray? = null
 ) {
     override fun equals(other: Any?): Boolean =

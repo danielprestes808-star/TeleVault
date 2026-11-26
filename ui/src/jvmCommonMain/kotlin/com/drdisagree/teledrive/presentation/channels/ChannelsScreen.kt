@@ -97,6 +97,8 @@ import com.drdisagree.teledrive.resources.channels_drive_name
 import com.drdisagree.teledrive.resources.channels_look_drives
 import com.drdisagree.teledrive.resources.channels_new_drive
 import com.drdisagree.teledrive.resources.channels_no_drives_yet
+import com.drdisagree.teledrive.resources.channels_topics_off
+import com.drdisagree.teledrive.resources.channels_topics_on
 import com.drdisagree.teledrive.resources.channels_open_drive
 import com.drdisagree.teledrive.resources.channels_rename_drive
 import com.drdisagree.teledrive.resources.channels_renames_channel_telegram_well
@@ -117,6 +119,7 @@ fun ChannelsScreen(
     viewModel: ChannelsViewModel = koinViewModel()
 ) {
     val channels by viewModel.channels.collectAsStateWithLifecycle()
+    val topics by viewModel.topics.collectAsStateWithLifecycle()
     val working by viewModel.working.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -235,6 +238,7 @@ fun ChannelsScreen(
             itemsIndexed(channels, key = { _, it -> it.chatId }) { index, channel ->
                 ChannelRow(
                     channel = channel,
+                    topicsEnabled = topics[channel.chatId],
                     onOpen = { viewModel.switchTo(channel.chatId) },
                     onRename = { renameTarget = channel },
                     onDelete = { deleteTarget = channel },
@@ -259,6 +263,7 @@ fun ChannelsScreen(
 @Composable
 private fun ChannelRow(
     channel: DriveChannel,
+    topicsEnabled: Boolean?,
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -312,6 +317,22 @@ private fun ChannelRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (topicsEnabled != null) {
+                Text(
+                    text = stringResource(
+                        if (topicsEnabled) Res.string.channels_topics_on
+                        else Res.string.channels_topics_off
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (topicsEnabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         AnimatedVisibility(
             visible = channel.isActive,

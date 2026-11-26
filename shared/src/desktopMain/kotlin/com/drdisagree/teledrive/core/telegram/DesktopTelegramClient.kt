@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.core.telegram
 
+import com.drdisagree.teledrive.core.common.AppBrand
 import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.common.runCatchingCancellable
 import com.drdisagree.teledrive.core.files.AppStoragePaths
@@ -488,15 +489,16 @@ class DesktopTelegramClient(
             val chat = send(
                 TdApi.CreateNewSupergroupChat(
                     STORAGE_CHAT_TITLE,
-                    false,
+                    // A forum supergroup, so every root folder can own a topic.
                     true,
+                    false,
                     STORAGE_CHAT_MARKER,
                     null,
                     0,
                     false
                 )
             )
-            SafeLog.d(TAG, "Created a new storage channel")
+            SafeLog.d(TAG, "Created a new storage group")
             chat.id
         }
 
@@ -506,17 +508,63 @@ class DesktopTelegramClient(
         val chat = send(
             TdApi.CreateNewSupergroupChat(
                 title,
-                false,
                 true,
+                false,
                 STORAGE_CHAT_MARKER,
                 null,
                 0,
                 false
             )
         )
-        SafeLog.d(TAG, "Created an additional storage channel")
-        return StorageChannel(chatId = chat.id, title = title, documentCount = 0)
+        SafeLog.d(TAG, "Created an additional storage group")
+        return StorageChannel(chatId = chat.id, title = title, documentCount = 0, isForum = true)
     }
+
+    override suspend fun isForum(chatId: Long): Boolean = runCatchingCancellable {
+        val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
+        val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable false
+        send<TdApi.Supergroup>(TdApi.GetSupergroup(type.supergroupId)).isForum
+    }.getOrDefault(false)
+
+    override suspend fun listForumTopics(chatId: Long): List<ForumTopic> {
+        awaitAuthorized()
+        val result = send<TdApi.ForumTopics>(
+            TdApi.GetForumTopics(chatId, "", 0, 0, 0, TOPIC_PAGE_LIMIT)
+        )
+        return result.topics.mapNotNull { it.info?.toForumTopic(chatId) }
+    }
+
+    override suspend fun createForumTopic(chatId: Long, name: String): ForumTopic {
+        awaitAuthorized()
+        val info = paced {
+            send<TdApi.ForumTopicInfo>(
+                TdApi.CreateForumTopic(chatId, name, false, null)
+            )
+        }
+        return info.toForumTopic(chatId)
+    }
+
+    override suspend fun editForumTopic(chatId: Long, topicId: Int, name: String) {
+        awaitAuthorized()
+        send<TdApi.Ok>(TdApi.EditForumTopic(chatId, topicId, name, false, 0L))
+    }
+
+    override suspend fun deleteForumTopic(chatId: Long, topicId: Int) {
+        awaitAuthorized()
+        send<TdApi.Ok>(TdApi.DeleteForumTopic(chatId, topicId))
+    }
+
+    private fun TdApi.ForumTopicInfo.toForumTopic(chatId: Long): ForumTopic =
+        ForumTopic(
+            chatId = chatId,
+            topicId = forumTopicId,
+            name = name,
+            isGeneral = isGeneral,
+            isClosed = isClosed
+        )
+
+    private fun subjectTopic(topicId: Int): TdApi.MessageTopic =
+        TdApi.MessageTopicForum(topicId)
 
     override suspend fun editDocument(
         chatId: Long,
@@ -616,15 +664,12 @@ class DesktopTelegramClient(
 
 
     private fun driveTitle(label: String): String {
-        val trimmed = label.trim()
-            .removePrefix(STORAGE_CHAT_TITLE)
-            .trim()
+        val trimmed = AppBrand.stripPrefix(label)
             .take(MAX_LABEL_LENGTH)
-        return if (trimmed.isEmpty()) STORAGE_CHAT_TITLE else "$STORAGE_CHAT_TITLE $trimmed"
+        return if (trimmed.isEmpty()) AppBrand.NAME else "${AppBrand.NAME} $trimmed"
     }
 
-    private fun isDriveTitle(title: String): Boolean =
-        title == STORAGE_CHAT_TITLE || title.startsWith("$STORAGE_CHAT_TITLE ")
+    private fun isDriveTitle(title: String): Boolean = AppBrand.isDriveTitle(title)
 
     private suspend fun awaitAuthorized() {
         if (_authState.value == TelegramAuthState.Ready) return
@@ -644,8 +689,11 @@ class DesktopTelegramClient(
         val knownIds = known.map { it.chatId }.toSet()
 
         val candidates = LinkedHashSet<Long>()
-        runCatchingCancellable { send(TdApi.SearchChatsOnServer(STORAGE_CHAT_TITLE, null, CHAT_SEARCH_LIMIT)) }
-            .getOrNull()?.chatIds?.forEach { candidates.add(it) }
+        for (name in AppBrand.allNames) {
+            runCatchingCancellable {
+                send(TdApi.SearchChatsOnServer(name, null, CHAT_SEARCH_LIMIT))
+            }.getOrNull()?.chatIds?.forEach { candidates.add(it) }
+        }
         for (chatList in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
             loadEveryChat(chatList)
             runCatchingCancellable { send(TdApi.GetChats(chatList, CHAT_LIST_LIMIT)) }
@@ -666,13 +714,14 @@ class DesktopTelegramClient(
             runCatchingCancellable {
                 val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable null
-                if (!type.isChannel || !isDriveTitle(chat.title)) return@runCatchingCancellable null
+                if (!isDriveTitle(chat.title)) return@runCatchingCancellable null
                 if (!isOwnPrivateChannel(type.supergroupId)) return@runCatchingCancellable null
                 StorageChannel(
                     chatId = chatId,
                     title = chat.title,
                     photoPath = chat.photo?.small?.local?.path?.takeIf { it.isNotEmpty() },
-                    documentCount = documentCount(chatId)
+                    documentCount = documentCount(chatId),
+                    isForum = send<TdApi.Supergroup>(TdApi.GetSupergroup(type.supergroupId)).isForum
                 )
             }.getOrNull()
         }
@@ -701,7 +750,6 @@ class DesktopTelegramClient(
         val chat = send(TdApi.GetChat(chatId))
         SafeLog.d(TAG, "Validating stored storage chat")
         val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable false
-        if (!type.isChannel) return@runCatchingCancellable false
         val fullInfo = send(TdApi.GetSupergroupFullInfo(type.supergroupId))
         if (fullInfo.description.contains(STORAGE_CHAT_MARKER)) return@runCatchingCancellable true
         if (!isDriveTitle(chat.title)) return@runCatchingCancellable false
@@ -736,12 +784,14 @@ class DesktopTelegramClient(
     private suspend fun findStorageChat(): Long? {
         val candidates = LinkedHashSet<Long>()
 
-        runCatchingCancellable { send(TdApi.SearchChatsOnServer(STORAGE_CHAT_TITLE, null, CHAT_SEARCH_LIMIT)) }
-            .onFailure { SafeLog.d(TAG, "Server chat search failed: ${it.message}") }
-            .getOrNull()?.chatIds?.forEach { candidates.add(it) }
-        runCatchingCancellable { send(TdApi.SearchChats(STORAGE_CHAT_TITLE, null, CHAT_SEARCH_LIMIT)) }
-            .onFailure { SafeLog.d(TAG, "Local chat search failed: ${it.message}") }
-            .getOrNull()?.chatIds?.forEach { candidates.add(it) }
+        for (name in AppBrand.allNames) {
+            runCatchingCancellable { send(TdApi.SearchChatsOnServer(name, null, CHAT_SEARCH_LIMIT)) }
+                .onFailure { SafeLog.d(TAG, "Server chat search failed: ${it.message}") }
+                .getOrNull()?.chatIds?.forEach { candidates.add(it) }
+            runCatchingCancellable { send(TdApi.SearchChats(name, null, CHAT_SEARCH_LIMIT)) }
+                .onFailure { SafeLog.d(TAG, "Local chat search failed: ${it.message}") }
+                .getOrNull()?.chatIds?.forEach { candidates.add(it) }
+        }
 
         matchStorageChat(candidates)?.let { return it }
 
@@ -764,7 +814,7 @@ class DesktopTelegramClient(
             runCatchingCancellable {
                 val chat = send(TdApi.GetChat(chatId))
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable null
-                if (!type.isChannel || chat.title != STORAGE_CHAT_TITLE) {
+                if (!isDriveTitle(chat.title)) {
                     null
                 } else {
                     chatId to type.supergroupId
@@ -814,9 +864,8 @@ class DesktopTelegramClient(
         for (chatId in chatIds) {
             val adopted = runCatchingCancellable {
                 val chat = send(TdApi.GetChat(chatId))
-                if (chat.title != STORAGE_CHAT_TITLE) return@runCatchingCancellable null
+                if (!isDriveTitle(chat.title)) return@runCatchingCancellable null
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable null
-                if (!type.isChannel) return@runCatchingCancellable null
                 if (!isOwnPrivateChannel(type.supergroupId)) return@runCatchingCancellable null
                 val fullInfo = send(TdApi.GetSupergroupFullInfo(type.supergroupId))
                 writeMarker(chatId, fullInfo.description)
@@ -834,7 +883,8 @@ class DesktopTelegramClient(
         fileName: String,
         mimeType: String,
         caption: String,
-        thumbnailPath: String?
+        thumbnailPath: String?,
+        topicId: Int?
     ): Flow<TelegramUploadEvent> = callbackFlow<TelegramUploadEvent> {
         val thumbnail = thumbnailPath?.let {
             TdApi.InputThumbnail(TdApi.InputFileLocal(it), THUMBNAIL_EDGE, THUMBNAIL_EDGE)
@@ -898,7 +948,7 @@ class DesktopTelegramClient(
 
         subscribed.await()
         val pending: TdApi.Message =
-            paced { send(TdApi.SendMessage(chatId, null, null, null, null, content)) }
+            paced { send(TdApi.SendMessage(chatId, topicId?.let(::subjectTopic), null, null, null, content)) }
         sentMessageId = pending.id
         pendingFile.complete((pending.content as? TdApi.MessageDocument)?.document?.document?.id)
         pendingMessageId.complete(pending.id)
@@ -1309,6 +1359,7 @@ class DesktopTelegramClient(
             sizeBytes = file.size,
             caption = caption,
             dateSeconds = date,
+            topicId = (topicId as? TdApi.MessageTopicForum)?.forumTopicId,
             miniThumbnail = miniThumbnail
         )
     }
@@ -1372,7 +1423,8 @@ class DesktopTelegramClient(
         private const val HISTORY_RETRY_MS = 400L
         private const val PHOTO_PRIORITY = 16
         private const val MAX_LABEL_LENGTH = 48
-        private const val STORAGE_CHAT_TITLE = "TeleDrive"
+        private const val STORAGE_CHAT_TITLE = AppBrand.NAME
+        private const val TOPIC_PAGE_LIMIT = 100
         private const val WRONG_DATABASE_KEY_CODE = 401
         private const val CLOSE_WAIT_LIMIT_MS = 5_000L
         private const val PREVIEW_PRIORITY = 1

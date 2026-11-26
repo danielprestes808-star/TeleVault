@@ -26,6 +26,7 @@ data class OnboardingUiState(
     val backupDcim: Boolean = true,
     val backupPictures: Boolean = true,
     val backupMovies: Boolean = false,
+    val backupAllMedia: Boolean = true,
     val autoBackupEnabled: Boolean = true,
     val wifiOnly: Boolean = false,
     val finishing: Boolean = false

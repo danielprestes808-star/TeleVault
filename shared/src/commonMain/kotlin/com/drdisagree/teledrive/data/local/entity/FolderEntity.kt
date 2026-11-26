@@ -29,6 +29,8 @@ data class FolderEntity(
     val trashedAt: Long? = null,
     val preTrashParentId: String? = null,
     val pendingPublish: Boolean = false,
+    /** Forum topic that backs this folder in a forum drive; null for subfolders and old drives. */
+    val topicId: Int? = null,
     val createdAt: Long,
     val modifiedAt: Long,
     val changedAt: Long = 0,

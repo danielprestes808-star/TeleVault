@@ -224,6 +224,9 @@ class ChannelRepositoryImpl(
         channelDao.setBackupFolders(chatId, folders.joinToString(FOLDER_SEPARATOR))
     }
 
+    override suspend fun supportsTopics(chatId: Long): Boolean =
+        runCatching { telegramClient.isForum(chatId) }.getOrDefault(false)
+
     /**
      * Fetched on every refresh so a changed picture propagates; a failed fetch keeps the last one.
      */

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.drdisagree.teledrive.core.common.AppError
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.core.telegram.CodeDeliveryChannel
+import com.drdisagree.teledrive.core.telegram.TelegramApiDefaults
 import com.drdisagree.teledrive.core.telegram.TelegramAuthState
 import com.drdisagree.teledrive.core.telegram.TelegramCredentials
 import com.drdisagree.teledrive.core.transfer.MaintenanceScheduler
@@ -57,9 +58,8 @@ class OnboardingViewModel(
             when (state) {
                 // Falling back from a QR wait means the token died, so the cached link is dropped.
                 is TelegramAuthState.WaitingForPhoneNumber -> when {
-                    current.step == OnboardingStep.API_CREDENTIALS && current.working ->
-                        current.copy(step = OnboardingStep.PHONE, working = false, error = null)
-
+                    // A QR request is in flight: keep the spinner until the link arrives.
+                    current.qrMode && current.qrLink == null && current.working -> current
                     current.qrLink != null -> current.copy(working = false, qrLink = null)
                     else -> current
                 }
@@ -116,8 +116,7 @@ class OnboardingViewModel(
                             OnboardingStep.WELCOME,
                             OnboardingStep.PHONE,
                             OnboardingStep.CODE,
-                            OnboardingStep.PASSWORD,
-                            OnboardingStep.API_CREDENTIALS
+                            OnboardingStep.PASSWORD
                         )
                     ) {
                         if (!platformCapabilities.requiresPermissions) {
@@ -137,8 +136,38 @@ class OnboardingViewModel(
         }
     }
 
+    /**
+     * Signing in starts on the QR code: the app carries its own API credentials, so there is
+     * nothing to type before Telegram shows the code to scan. The phone number stays one tap away.
+     */
     fun start() {
-        _uiState.update { it.copy(step = OnboardingStep.API_CREDENTIALS, error = null) }
+        _uiState.update {
+            it.copy(
+                step = OnboardingStep.PHONE,
+                qrMode = true,
+                qrLink = null,
+                working = true,
+                error = null
+            )
+        }
+        viewModelScope.launch {
+            when (val configured =
+                telegramAuthRepository.configure(TelegramApiDefaults.credentials)) {
+                is AppResult.Success -> {
+                    if (_uiState.value.qrLink != null) return@launch
+                    val requested = telegramAuthRepository.requestQrCodeAuthentication()
+                    if (requested is AppResult.Failure) {
+                        _uiState.update {
+                            it.copy(working = false, error = requested.error.toUiText())
+                        }
+                    }
+                }
+
+                is AppResult.Failure -> _uiState.update {
+                    it.copy(working = false, error = configured.error.toUiText())
+                }
+            }
+        }
     }
 
     fun submitCredentials(apiIdText: String, apiHash: String) {
@@ -350,6 +379,8 @@ class OnboardingViewModel(
 
     fun setBackupMovies(enabled: Boolean) = _uiState.update { it.copy(backupMovies = enabled) }
 
+    fun setBackupAllMedia(enabled: Boolean) = _uiState.update { it.copy(backupAllMedia = enabled) }
+
     fun setAutoBackup(enabled: Boolean) = _uiState.update { it.copy(autoBackupEnabled = enabled) }
 
     fun setWifiOnly(enabled: Boolean) = _uiState.update { it.copy(wifiOnly = enabled) }
@@ -362,6 +393,8 @@ class OnboardingViewModel(
                 if (state.backupDcim) standardFolderPaths.camera?.let(::add)
                 if (state.backupPictures) standardFolderPaths.pictures?.let(::add)
                 if (state.backupMovies) standardFolderPaths.movies?.let(::add)
+                // Gallery backup like Drive's: screenshots, WhatsApp and Telegram media too.
+                if (state.backupAllMedia) addAll(standardFolderPaths.mediaFolders)
             }
             settingsRepository.update {
                 it.copy(

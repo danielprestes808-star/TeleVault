@@ -28,5 +28,8 @@ interface ChannelRepository {
 
     suspend fun backupFolders(chatId: Long): Set<String>
 
+    /** True when the drive is a forum, so its root folders can own topics. */
+    suspend fun supportsTopics(chatId: Long): Boolean
+
     suspend fun setBackupFolders(chatId: Long, folders: Set<String>)
 }

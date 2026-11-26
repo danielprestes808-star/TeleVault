@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -163,6 +164,7 @@ import com.drdisagree.teledrive.resources.onboarding_files_live_own_private
 import com.drdisagree.teledrive.resources.onboarding_get_api_keys
 import com.drdisagree.teledrive.resources.onboarding_get_started
 import com.drdisagree.teledrive.resources.onboarding_got
+import com.drdisagree.teledrive.resources.onboarding_finish_setup
 import com.drdisagree.teledrive.resources.onboarding_include_country_code_like
 import com.drdisagree.teledrive.resources.onboarding_looking_for_drives
 import com.drdisagree.teledrive.resources.onboarding_my_telegram_org
@@ -201,8 +203,10 @@ import com.drdisagree.teledrive.resources.onboarding_single_drive_desc
 import com.drdisagree.teledrive.resources.onboarding_step
 import com.drdisagree.teledrive.resources.onboarding_step_counter
 import com.drdisagree.teledrive.resources.onboarding_storage_access
+import com.drdisagree.teledrive.resources.onboarding_syncing_drive
 import com.drdisagree.teledrive.resources.onboarding_teledrive_needs_media_files
 import com.drdisagree.teledrive.resources.onboarding_telegram_blocked
+import com.drdisagree.teledrive.resources.onboarding_toggle_all_media
 import com.drdisagree.teledrive.resources.onboarding_toggle_auto_backup
 import com.drdisagree.teledrive.resources.onboarding_toggle_camera
 import com.drdisagree.teledrive.resources.onboarding_toggle_movies
@@ -351,6 +355,7 @@ fun OnboardingScreen(
                                 onDcim = viewModel::setBackupDcim,
                                 onPictures = viewModel::setBackupPictures,
                                 onMovies = viewModel::setBackupMovies,
+                                onAllMedia = viewModel::setBackupAllMedia,
                                 onAutoBackup = viewModel::setAutoBackup,
                                 onWifiOnly = viewModel::setWifiOnly,
                                 onFinish = viewModel::finishSetup,
@@ -819,6 +824,7 @@ private fun QrStep(
                 shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier
                     .fillMaxWidth(QR_WIDTH_FRACTION)
+                    .widthIn(max = QR_MAX_WIDTH)
                     .align(Alignment.CenterHorizontally)
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(QR_PADDING)) {
@@ -1387,6 +1393,7 @@ private fun BackupSetupStep(
     onDcim: (Boolean) -> Unit,
     onPictures: (Boolean) -> Unit,
     onMovies: (Boolean) -> Unit,
+    onAllMedia: (Boolean) -> Unit,
     onAutoBackup: (Boolean) -> Unit,
     onWifiOnly: (Boolean) -> Unit,
     onFinish: () -> Unit,
@@ -1398,6 +1405,11 @@ private fun BackupSetupStep(
         description = stringResource(Res.string.onboarding_choose_what_back_change)
     ) {
         SectionLabel(stringResource(Res.string.onboarding_section_folders))
+        ToggleCard(
+            stringResource(Res.string.onboarding_toggle_all_media),
+            state.backupAllMedia,
+            onAllMedia
+        )
         ToggleCard(stringResource(Res.string.onboarding_toggle_camera), state.backupDcim, onDcim)
         ToggleCard(
             stringResource(Res.string.onboarding_toggle_pictures),
@@ -1415,7 +1427,11 @@ private fun BackupSetupStep(
         ToggleCard(stringResource(Res.string.onboarding_toggle_wifi_only), state.wifiOnly, onWifiOnly)
         Spacer(Modifier.height(32.dp))
         BigButton(
-            label = if (finishing) "Syncing your drive…" else "Finish setup",
+            label = if (finishing) {
+                stringResource(Res.string.onboarding_syncing_drive)
+            } else {
+                stringResource(Res.string.onboarding_finish_setup)
+            },
             onClick = onFinish,
             enabled = !finishing,
             loading = finishing
@@ -1575,8 +1591,14 @@ private val SPINNER_STROKE = 2.dp
 
 // Scanners expect dark modules on light.
 private val QR_SURFACE = Color.White
-private const val QR_WIDTH_FRACTION = 0.8f
-private val QR_PADDING = 16.dp
+private const val QR_WIDTH_FRACTION = 0.6f
+
+/**
+ * A phone camera has to fit the whole code in its viewfinder; past this size it no longer does on
+ * a small screen.
+ */
+private val QR_MAX_WIDTH = 220.dp
+private val QR_PADDING = 12.dp
 private val QR_STEP_BADGE = 28.dp
 private val QR_BUTTON_ICON = 18.dp
 private const val TELEGRAM_PROBE_URI = "tg://login"

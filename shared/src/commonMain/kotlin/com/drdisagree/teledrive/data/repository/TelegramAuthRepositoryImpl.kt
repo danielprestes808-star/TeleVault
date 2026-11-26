@@ -2,6 +2,7 @@ package com.drdisagree.teledrive.data.repository
 
 import com.drdisagree.teledrive.core.common.AppError
 import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.core.telegram.TelegramApiDefaults
 import com.drdisagree.teledrive.core.telegram.TelegramAuthState
 import com.drdisagree.teledrive.core.telegram.TelegramClient
 import com.drdisagree.teledrive.core.telegram.TelegramConnectionState
@@ -27,8 +28,9 @@ class TelegramAuthRepositoryImpl(
     override val connectionState: StateFlow<TelegramConnectionState> =
         telegramClient.connectionState
 
+    /** The bundled pair always exists, so signing in never depends on the user having keys. */
     override fun hasCredentials(): Flow<Boolean> = flow {
-        emit(settingsRepository.getTelegramCredentials() != null)
+        emit(true)
     }
 
     override suspend fun configure(credentials: TelegramCredentials): AppResult<Unit> {
@@ -45,12 +47,16 @@ class TelegramAuthRepositoryImpl(
     }
 
     override suspend fun startFromStoredCredentials(): AppResult<Boolean> {
-        val credentials = settingsRepository.getTelegramCredentials()
-            ?: return if (settingsRepository.hasStoredTelegramCredentials()) {
-                AppResult.Failure(AppError.InvalidApiCredentials)
-            } else {
-                AppResult.Success(false)
-            }
+        val stored = settingsRepository.getTelegramCredentials()
+        val credentials = when {
+            stored != null -> stored
+            // Stored but unreadable, usually a lost keystore key: that is a real failure.
+            settingsRepository.hasStoredTelegramCredentials() ->
+                return AppResult.Failure(AppError.InvalidApiCredentials)
+
+            // Nothing stored yet: the bundled pair is used, and the client waits for sign-in.
+            else -> TelegramApiDefaults.credentials
+        }
         return when (val result = runTelegram {
             telegramClient.start(credentials)
             proxyRepository.applyActive()

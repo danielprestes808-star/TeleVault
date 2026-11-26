@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.desktop.files
 
+import com.drdisagree.teledrive.core.common.AppBrand
 import com.drdisagree.teledrive.core.files.DownloadWriter
 import com.drdisagree.teledrive.core.files.FileNameUtils
 import com.drdisagree.teledrive.core.files.FilePartialDownload
@@ -58,6 +59,6 @@ class DesktopDownloadWriter(
     }
 
     private companion object {
-        const val ROOT_DIR = "TeleDrive"
+        const val ROOT_DIR = AppBrand.NAME
     }
 }

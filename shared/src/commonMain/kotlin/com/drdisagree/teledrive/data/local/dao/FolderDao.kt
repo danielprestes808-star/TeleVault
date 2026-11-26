@@ -41,6 +41,15 @@ interface FolderDao {
     @Query("SELECT * FROM folders WHERE id = :id")
     suspend fun byId(id: String): FolderEntity?
 
+    @Query(
+        "SELECT * FROM folders WHERE topicId = :topicId AND (chatId IS :chatId OR chatId IS NULL) " +
+                "LIMIT 1"
+    )
+    suspend fun byTopic(chatId: Long?, topicId: Int): FolderEntity?
+
+    @Query("UPDATE folders SET topicId = :topicId WHERE id = :id")
+    suspend fun setTopicId(id: String, topicId: Int?)
+
     @Query("SELECT * FROM folders WHERE id = :id")
     fun observeById(id: String): Flow<FolderEntity?>
 

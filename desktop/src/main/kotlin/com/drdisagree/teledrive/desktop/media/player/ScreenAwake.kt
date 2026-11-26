@@ -37,7 +37,7 @@ object ScreenAwake {
             listOf(
                 "systemd-inhibit",
                 "--what=idle",
-                "--who=TeleDrive",
+                "--who=TeleVault",
                 "--why=Video playback",
                 "--mode=block",
                 "sleep",

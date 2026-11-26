@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.core.update
 
+import com.drdisagree.teledrive.core.common.AppBrand
 import com.drdisagree.teledrive.core.common.SafeLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -74,9 +75,8 @@ class UpdateChecker(
 
     private companion object {
         const val TAG = "UpdateChecker"
-        const val RELEASES_URL =
-            "https://api.github.com/repos/Mahmud0808/TeleDrive/releases/latest"
-        const val USER_AGENT = "TeleDrive"
+        val RELEASES_URL: String = AppLinks.LATEST_RELEASE_API
+        val USER_AGENT: String = AppBrand.NAME
         const val TIMEOUT_MS = 15_000
     }
 }

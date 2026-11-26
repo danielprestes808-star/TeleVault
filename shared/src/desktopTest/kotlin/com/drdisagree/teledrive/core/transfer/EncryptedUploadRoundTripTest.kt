@@ -172,7 +172,8 @@ class EncryptedUploadRoundTripTest {
                 fileName: String,
                 mimeType: String,
                 caption: String,
-                thumbnailPath: String?
+                thumbnailPath: String?,
+                topicId: Int?
             ): Flow<TelegramUploadEvent> {
                 File(localPath).copyTo(uploaded, overwrite = true)
                 if (corruptUpload) {

@@ -1,6 +1,6 @@
 <resources>
     <!-- App-wide -->
-    <string name="app_name">TeleDrive</string>
+    <string name="app_name">TeleVault</string>
     <string name="app_backed_up">Dicadangkan</string>
     <string name="app_drive_recreated">Drive Anda telah dihapus di Telegram, sehingga drive kosong baru telah dibuat</string>
     <string name="app_no_results">Tidak ada hasil</string>
@@ -133,8 +133,8 @@
 
     <!-- App lock -->
     <string name="lock_no_screen_lock">Kunci layar tidak tersedia di perangkat ini. Aplikasi akan terbuka.</string>
-    <string name="lock_prompt_title">Buka kunci TeleDrive</string>
-    <string name="lock_screen_title">TeleDrive terkunci</string>
+    <string name="lock_prompt_title">Buka kunci TeleVault</string>
+    <string name="lock_screen_title">TeleVault terkunci</string>
     <string name="lock_too_many_attempts">Terlalu banyak percobaan. Coba lagi nanti.</string>
     <string name="lock_unlock">Buka kunci</string>
     <string name="session_broken_action">Masuk kembali</string>
@@ -161,7 +161,7 @@
     <string name="onboarding_api_id">API ID</string>
     <string name="onboarding_api_id_number">API ID harus berupa angka</string>
     <string name="onboarding_choose_api_dev_tools">Pilih "API development tools" dan buat aplikasi. Gunakan nama apa saja.</string>
-    <string name="onboarding_copy_api_keys">Salin api_id dan api_hash ke TeleDrive.</string>
+    <string name="onboarding_copy_api_keys">Salin api_id dan api_hash ke TeleVault.</string>
     <string name="onboarding_get_api_keys">Dapatkan kunci API Anda</string>
     <string name="onboarding_my_telegram_org">my.telegram.org</string>
     <string name="onboarding_one_time_setup_keys">Pengaturan sekali saja. Kunci Anda tersimpan secara lokal dan terenkripsi.</string>
@@ -225,7 +225,7 @@
     <string name="onboarding_allow_media">Izinkan akses ke media</string>
     <string name="onboarding_files_access_covers_documents">Akses ke semua file mencakup dokumen, unduhan, dan kartu SD. Tanpa izin ini, folder tersebut tidak dapat dicadangkan.</string>
     <string name="onboarding_storage_access">Akses penyimpanan</string>
-    <string name="onboarding_teledrive_needs_media_files">TeleDrive memerlukan izin akses file dan media untuk mencadangkannya, serta notifikasi untuk menampilkan progres transfer.</string>
+    <string name="onboarding_teledrive_needs_media_files">TeleVault memerlukan izin akses file dan media untuk mencadangkannya, serta notifikasi untuk menampilkan progres transfer.</string>
 
     <!-- Onboarding: drive setup -->
     <string name="onboarding_channel_files_in_channel">%1$d file di channel ini</string>
@@ -234,7 +234,7 @@
     <string name="onboarding_drive_ready">Drive Anda siap</string>
     <string name="onboarding_looking_for_drives">Mencari drive Anda</string>
     <string name="onboarding_no_drive_yet">Gagal membuat drive</string>
-    <string name="onboarding_pick_drive_desc">Akun Anda sudah memiliki channel TeleDrive. Pilih mana yang ingin dibuka di perangkat ini; Anda dapat menambahkannya nanti di Pengaturan.</string>
+    <string name="onboarding_pick_drive_desc">Akun Anda sudah memiliki channel TeleVault. Pilih mana yang ingin dibuka di perangkat ini; Anda dapat menambahkannya nanti di Pengaturan.</string>
     <string name="onboarding_single_drive_desc">File Anda dicadangkan ke channel pribadi di akun Anda ini. Anda dapat menambahkan drive lain nanti di Pengaturan.</string>
 
     <!-- Onboarding: backup setup -->
@@ -578,7 +578,7 @@
 
     <!-- Drives and channels -->
     <string name="channels_channel_container">channel-container</string>
-    <string name="channels_create_one_teledrive_store">Buat sebuah drive dan TeleDrive akan menyimpan file Anda di channel pribadi tersebut.</string>
+    <string name="channels_create_one_teledrive_store">Buat sebuah drive dan TeleVault akan menyimpan file Anda di channel pribadi tersebut.</string>
     <string name="channels_creates_private_channel_account">Membuat sebuah channel Telegram pribadi di akun Anda. Penamaan membantu Anda membedakan berbagai drive Anda.</string>
     <string name="channels_creating_drive">Membuat drive</string>
     <string name="channels_delete_confirm_hint">Ketik %1$s untuk mengonfirmasi</string>
@@ -630,7 +630,7 @@
     <string name="settings_rebuild_index_telegram">Bangun ulang indeks dari Telegram</string>
     <string name="settings_removes_session_stored_api">Hapus sesi dan kredensial API yang tersimpan</string>
     <string name="settings_restores_file_list">Pulihkan daftar file dari channel penyimpanan Anda</string>
-    <string name="settings_shown_channels_private_owned">Channel yang ditampilkan adalah channel pribadi milik Anda sendiri dan bernama TeleDrive.</string>
+    <string name="settings_shown_channels_private_owned">Channel yang ditampilkan adalah channel pribadi milik Anda sendiri dan bernama TeleVault.</string>
     <string name="settings_state_connected">Terhubung</string>
     <string name="settings_state_connecting">Menghubungkan</string>
     <string name="settings_state_syncing">Menyinkronkan</string>
@@ -662,7 +662,7 @@
     <string name="settings_clear_cache_action">Hapus Cache</string>
     <string name="settings_clear_cache_title">Hapus cache?</string>
     <string name="settings_download_location">Lokasi unduhan</string>
-    <string name="settings_download_location_default">Downloads/TeleDrive</string>
+    <string name="settings_download_location_default">Downloads/TeleVault</string>
     <string name="settings_download_location_reset">Setel ulang lokasi unduhan</string>
     <string name="settings_free_up_subtitle">%1$s file yang dicadangkan disimpan secara lokal</string>
     <string name="settings_free_up_none">Tidak ada file cadangan yang menghabiskan ruang lokal</string>
@@ -842,9 +842,9 @@
     <!-- Permissions -->
     <string name="permission_all_files_rationale">Wajib diizinkan untuk mencadangkan Dokumen, Unduhan, dan folder di Kartu SD</string>
     <string name="permission_all_files_title">Akses Semua File</string>
-    <string name="permission_battery_rationale">Menjaga proses unggah dan sinkronisasi tetap berjalan walau aplikasi TeleDrive ditutup</string>
+    <string name="permission_battery_rationale">Menjaga proses unggah dan sinkronisasi tetap berjalan walau aplikasi TeleVault ditutup</string>
     <string name="permission_battery_title">Penggunaan baterai tak dibatasi (unrestricted)</string>
-    <string name="permission_missing_message">TeleDrive tidak dapat membaca %1$s Anda tanpa izin akses.</string>
+    <string name="permission_missing_message">TeleVault tidak dapat membaca %1$s Anda tanpa izin akses.</string>
     <string name="permission_not_allowed">Tidak Diizinkan \u00b7 %1$s</string>
     <string name="permission_notifications_rationale">Menampilkan progres transfer dan status cadangan di bilah notifikasi</string>
     <string name="permission_notifications_title">Notifikasi</string>

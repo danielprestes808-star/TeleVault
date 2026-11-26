@@ -230,7 +230,7 @@ jobs:
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.version.outputs.tag }}
-          name: TeleDrive ${{ needs.version.outputs.tag }}
+          name: TeleVault ${{ needs.version.outputs.tag }}
           target_commitish: ${{ needs.version.outputs.sha }}
           draft: true
           files: |

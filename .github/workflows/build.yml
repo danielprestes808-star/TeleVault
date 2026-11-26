@@ -56,7 +56,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: TeleDrive-android
+          name: TeleVault-android
           path: android/build/outputs/apk/debug/*-universal-debug.apk
           if-no-files-found: error
 
@@ -87,7 +87,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: TeleDrive-windows
+          name: TeleVault-windows
           path: desktop/build/compose/binaries/main/msi/*.msi
           if-no-files-found: error
 
@@ -117,7 +117,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: TeleDrive-linux
+          name: TeleVault-linux
           path: desktop/build/deb/*.deb
           if-no-files-found: error
 
@@ -158,14 +158,14 @@ jobs:
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE"/desktop/build/appimage/*.AppImage --appimage-extract > /dev/null
           test -x squashfs-root/AppRun
-          test -x squashfs-root/bin/TeleDrive
-          test -f squashfs-root/lib/app/TeleDrive.cfg
+          test -x squashfs-root/bin/TeleVault
+          test -f squashfs-root/lib/app/TeleVault.cfg
           test -f squashfs-root/usr/lib/libvlc.so.5
           test -f squashfs-root/usr/lib/vlc/plugins/video_output/libvmem_plugin.so
 
       - uses: actions/upload-artifact@v7
         with:
-          name: TeleDrive-linux-appimage
+          name: TeleVault-linux-appimage
           path: desktop/build/appimage/*.AppImage
           if-no-files-found: error
 
@@ -190,6 +190,6 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: TeleDrive-macos
+          name: TeleVault-macos
           path: desktop/build/compose/binaries/main/dmg/*.dmg
           if-no-files-found: error

@@ -2,6 +2,11 @@ package com.drdisagree.teledrive.presentation.onboarding
 
 enum class OnboardingStep {
     WELCOME,
+
+    /**
+     * Retired: the app ships its own API credentials, so this screen is never shown. The enum
+     * keeps the slot only so old persisted step numbers stay meaningful.
+     */
     API_CREDENTIALS,
     PHONE,
     EMAIL_ADDRESS,
@@ -22,7 +27,6 @@ enum class OnboardingStep {
             includeBackup: Boolean
         ): List<OnboardingStep> = buildList {
             add(WELCOME)
-            add(API_CREDENTIALS)
             add(PHONE)
             add(CODE)
             if (includePermissions) add(PERMISSIONS)

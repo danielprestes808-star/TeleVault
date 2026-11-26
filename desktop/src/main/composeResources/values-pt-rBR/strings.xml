@@ -1,7 +1,7 @@
 <resources>
     <!-- App-wide -->
-    <string name="app_name">TeleDrive</string>
-    <string name="app_already_running">O TeleDrive já está em execução.</string>
+    <string name="app_name">TeleVault</string>
+    <string name="app_already_running">O TeleVault já está em execução.</string>
 
     <!-- Navigation -->
     <string name="nav_files">Arquivos</string>
@@ -74,5 +74,5 @@
     <string name="transfer_error_save_failed">Não foi possível salvar o download</string>
     <string name="transfer_error_verify_failed">O arquivo baixado não corresponde ao original. Tente baixá-lo novamente.</string>
     <string name="transfer_error_destination_full">Não há espaço livre suficiente onde os downloads são salvos. São necessários %1$s.</string>
-    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do TeleDrive. São necessários %1$s.</string>
+    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do TeleVault. São necessários %1$s.</string>
 </resources>

@@ -16,6 +16,7 @@ class DesktopStoragePaths : AppStoragePaths {
             else -> System.getenv("XDG_DATA_HOME")?.let(::File)
                 ?: File(home, ".local/share")
         }
+        // Kept from before the rename so an existing session and settings are still found.
         File(base, "TeleDrive").apply { mkdirs() }
     }
 

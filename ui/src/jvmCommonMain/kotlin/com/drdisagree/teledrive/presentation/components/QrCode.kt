@@ -64,4 +64,6 @@ private fun encodeQr(content: String): ImageBitmap? = runCatching {
 }.getOrNull()
 
 private const val QR_SIZE = 512
-private const val QR_MARGIN = 1
+
+/** The spec asks for four modules of white around the code; scanners fail on less. */
+private const val QR_MARGIN = 4

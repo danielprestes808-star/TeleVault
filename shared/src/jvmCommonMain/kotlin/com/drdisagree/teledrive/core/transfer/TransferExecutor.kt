@@ -211,7 +211,8 @@ class TransferExecutor(
                 fileName = uploadName,
                 mimeType = if (encrypt) "application/octet-stream" else entity.mimeType,
                 caption = caption,
-                thumbnailPath = previewPath
+                thumbnailPath = previewPath,
+                topicId = folderPathResolver.topicIdOf(entity.folderId)
             ).failWhenIdle(messages.uploadStalled).collect { event ->
                 currentCoroutineContext().ensureActive()
                 when (event) {

@@ -2,9 +2,9 @@
 
 <div align="center">
 
-<img src="android/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="120" alt="TeleDrive icon">
+<img src="android/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="120" alt="TeleVault icon">
 
-# TeleDrive
+# TeleVault
 
 Back up and browse your files using a private Telegram channel as storage.
 
@@ -14,8 +14,8 @@ Back up and browse your files using a private Telegram channel as storage.
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white)](#requirements)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Compose%20Multiplatform-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://www.jetbrains.com/compose-multiplatform/)
-[![Release](https://img.shields.io/github/v/release/Mahmud0808/TeleDrive?style=for-the-badge&logo=github&logoColor=white&color=1F883D)](https://github.com/Mahmud0808/TeleDrive/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Mahmud0808/TeleDrive/total?style=for-the-badge&logo=github&logoColor=white&color=D97706)](https://github.com/Mahmud0808/TeleDrive/releases)
+[![Release](https://img.shields.io/github/v/release/danielprestes808-star/TeleVault?style=for-the-badge&logo=github&logoColor=white&color=1F883D)](https://github.com/danielprestes808-star/TeleVault/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/danielprestes808-star/TeleVault/total?style=for-the-badge&logo=github&logoColor=white&color=D97706)](https://github.com/danielprestes808-star/TeleVault/releases)
 [![License](https://img.shields.io/badge/license-Apache%202.0-6750A4?style=for-the-badge&logo=apache&logoColor=white)](LICENSE)
 <br><br>
 <a href="https://www.buymeacoffee.com/DrDisagree"><img src="https://raw.githubusercontent.com/Mahmud0808/ColorBlendr/master/.github/resources/bmc-button.png" width="30%" alt="Buy me a coffee" /></a>
@@ -36,8 +36,8 @@ Back up and browse your files using a private Telegram channel as storage.
 
 ## About
 
-TeleDrive stores your files in a private Telegram channel on your own account.
-There is no TeleDrive server and no account to create with us. The app keeps a
+TeleVault stores your files in a private Telegram channel on your own account.
+There is no TeleVault server and no account to create with us. The app keeps a
 local index so browsing and search stay fast and work offline.
 
 One Compose Multiplatform codebase ships the Android app and the Windows, Linux
@@ -68,10 +68,10 @@ transfers and the entire UI layer, and all of them browse the same drive.
 
 ### Windows
 
-Download `TeleDrive-<version>.msi` from the [releases page](../../releases) and
+Download `TeleVault-<version>.msi` from the [releases page](../../releases) and
 run it. It installs per user with no admin prompt, adds Start menu and desktop
 shortcuts, and uninstalls from Windows Settings. Your session and settings live
-in `%APPDATA%\TeleDrive` and survive reinstalls.
+in `%APPDATA%\TeleVault` and survive reinstalls.
 
 ### Linux (x86_64)
 
@@ -80,9 +80,9 @@ there is nothing else to install.
 
 **AppImage** (most distros from 2022 or later)
 
-1. Download `TeleDrive-<version>-x86_64.AppImage`.
+1. Download `TeleVault-<version>-x86_64.AppImage`.
 2. Make it executable: right-click → **Properties** → **Allow executing file as
-   program**, or `chmod +x TeleDrive-<version>-x86_64.AppImage`.
+   program**, or `chmod +x TeleVault-<version>-x86_64.AppImage`.
 3. Double-click it.
 
 **.deb** (Ubuntu 24.04, Debian 13 or newer)
@@ -91,22 +91,22 @@ there is nothing else to install.
 sudo apt install ./teledrive_<version>_amd64.deb
 ```
 
-Then open TeleDrive from the applications menu.
+Then open TeleVault from the applications menu.
 
 ### macOS (Apple Silicon)
 
-Download `TeleDrive-<version>.dmg` from the [releases page](../../releases), open
-it and drag TeleDrive to Applications. The build is Apple Silicon only, because
-the Telegram native library TeleDrive uses has no Intel Mac build.
+Download `TeleVault-<version>.dmg` from the [releases page](../../releases), open
+it and drag TeleVault to Applications. The build is Apple Silicon only, because
+the Telegram native library TeleVault uses has no Intel Mac build.
 
 The app is not signed with an Apple Developer ID, so Gatekeeper blocks it on
 first launch. Clear the quarantine flag once and it opens normally from then on:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/TeleDrive.app
+xattr -dr com.apple.quarantine /Applications/TeleVault.app
 ```
 
-Your session and settings live in `~/Library/Application Support/TeleDrive`.
+Your session and settings live in `~/Library/Application Support/TeleVault`.
 
 Media preview works out of the box. Like the Windows build, the app ships its
 own copy of libVLC, so there is nothing else to install. If it ever fails to
@@ -121,11 +121,11 @@ architecture, so pick the one that matches your device:
 
 | APK | Use it when |
 | --- | --- |
-| `TeleDrive-<version>-arm64-v8a-release.apk` | Almost every phone from the last several years |
-| `TeleDrive-<version>-armeabi-v7a-release.apk` | Older 32-bit devices |
-| `TeleDrive-<version>-x86_64-release.apk` | 64-bit emulators and x86 Chromebooks |
-| `TeleDrive-<version>-x86-release.apk` | 32-bit x86, rare outside older emulators |
-| `TeleDrive-<version>-universal-release.apk` | You are unsure, or sideloading somewhere unusual |
+| `TeleVault-<version>-arm64-v8a-release.apk` | Almost every phone from the last several years |
+| `TeleVault-<version>-armeabi-v7a-release.apk` | Older 32-bit devices |
+| `TeleVault-<version>-x86_64-release.apk` | 64-bit emulators and x86 Chromebooks |
+| `TeleVault-<version>-x86-release.apk` | 32-bit x86, rare outside older emulators |
+| `TeleVault-<version>-universal-release.apk` | You are unsure, or sideloading somewhere unusual |
 
 The universal one carries every architecture at once, so prefer a specific build
 unless you need the fallback. Most of that size is TDLib, the official Telegram
@@ -136,24 +136,19 @@ library the app is built on.
 - Android 8.0 (API 26) or newer, 64-bit Windows 10+, Linux x86_64, or macOS on
   Apple Silicon
 - A Telegram account
-- Your own Telegram API credentials, free from
-  [my.telegram.org](https://my.telegram.org) under *API development tools*
+- No API credentials needed: the app ships its own, and a custom pair can be
+  stored in Settings if you prefer yours
 
-To get credentials: sign in at [my.telegram.org](https://my.telegram.org), open
-*API development tools*, and fill in an app name and short name. Anything
-sensible works, and the platform and description do not matter. The page then
-shows an **api_id** and an **api_hash**, which is what TeleDrive asks for on
-first launch.
-
-You enter the API ID and hash at runtime and they are stored encrypted on
-device. They are never bundled into the app, written to logs, or sent anywhere
-except Telegram. Because they are yours rather than shared, your usage is never
-pooled with anyone else's, and a rate limit on someone else cannot affect you.
+Signing in is a QR code. Open Telegram on a device where you are already signed
+in, scan the code the app shows, and the drive opens. The phone number and login
+code route is still there for anyone who prefers it, and a custom **api_id** /
+**api_hash** pair from [my.telegram.org](https://my.telegram.org) can still be
+stored, encrypted, on the device.
 
 ## Getting started
 
 ```bash
-git clone https://github.com/Mahmud0808/TeleDrive.git
+git clone https://github.com/danielprestes808-star/TeleVault.git
 cd TeleDrive
 ./gradlew :android:installDebug  # Android
 ./gradlew :desktop:run           # Windows/Linux desktop
@@ -161,12 +156,12 @@ cd TeleDrive
 
 Then in the app:
 
-1. Enter your API ID and hash.
-2. Sign in, either by phone number and login code, or by choosing **Sign in by
-   QR code**. If Telegram is installed on the same device, the QR step offers a
-   **Confirm in Telegram** button instead, so nothing needs scanning.
-3. Choose the folders to back up.
-4. Optionally enable **Encrypt uploads** and set a recovery passphrase.
+1. Tap **Get started** and scan the QR code with Telegram on another device. If
+   Telegram is installed on the same device, the QR step offers a **Confirm in
+   Telegram** button instead, so nothing needs scanning.
+2. Choose the folders to back up. **All photo and video folders** covers the
+   camera, screenshots, Pictures, Movies, WhatsApp and Telegram media at once.
+3. Optionally enable **Encrypt uploads** and set a recovery passphrase.
 
 TDLib native libraries come prebuilt on every platform: the
 [`tdlibx/td`](https://github.com/tdlibx/td) AAR via JitPack on Android and
@@ -194,7 +189,7 @@ users only need `sudo apt install ./teledrive_<version>_amd64.deb`. libVLC is
 not bundled on Linux, it is pulled in as a package dependency instead.
 
 `packageAppImage` produces
-`desktop/build/appimage/TeleDrive-<version>-x86_64.AppImage` from the same app
+`desktop/build/appimage/TeleVault-<version>-x86_64.AppImage` from the same app
 folder and bundles the libVLC installed on the build machine along with the
 libraries its plugins need. It runs
 [`desktop/packaging/linux/build-appimage.sh`](desktop/packaging/linux/build-appimage.sh),
@@ -210,19 +205,19 @@ Ubuntu 22.04.
 ## Bringing existing files in
 
 Already have files sitting in a channel, a group, or Saved Messages? Forward
-them into the drive TeleDrive created and they appear in the app after the next
+them into the drive TeleVault created and they appear in the app after the next
 sync. Forwarding happens on Telegram's servers, so nothing is downloaded or
 uploaded again, and files of any size come across in seconds.
 
-Select the messages in the Telegram app, forward them to your TeleDrive
-channel, then pull to refresh in TeleDrive.
+Select the messages in the Telegram app, forward them to your TeleVault
+channel, then pull to refresh in TeleVault.
 
 What to expect for forwarded files:
 
 - Only messages sent **as documents** are picked up. A photo or video sent the
   normal way was compressed by Telegram into a media message, and those are
   skipped. Forward the original file version instead.
-- **Captions are replaced.** TeleDrive stores each file's name, folder and
+- **Captions are replaced.** TeleVault stores each file's name, folder and
   flags in the caption, so the first rename, move or trash overwrites whatever
   text the message carried.
 - **No checksum is recorded**, since the file is never read locally. Duplicate
@@ -273,7 +268,7 @@ set a hint when you create it and keep the passphrase out of the hint.
 
 - A file past Telegram's per-file cap is stored as several messages, so opening
   it in the Telegram app shows the parts rather than the whole file. Only
-  TeleDrive puts it back together.
+  TeleVault puts it back together.
 - Streaming authenticates the frames it plays, not the whole file. Downloading
   verifies everything, so use it when integrity matters more than starting fast.
 - Telegram cannot rename a document inside a sent message, so a rename updates
@@ -306,5 +301,5 @@ TDLib is BSL-1.0. The prebuilt Android wrapper (`tdlibx/td`) is Apache-2.0.
 ---
 
 <div align="center">
-<sub>TeleDrive is an independent project, not affiliated with or endorsed by Telegram.</sub>
+<sub>TeleVault is an independent project, not affiliated with or endorsed by Telegram.</sub>
 </div>

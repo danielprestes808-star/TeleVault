@@ -1,6 +1,6 @@
 <resources>
     <!-- App-wide -->
-    <string name="app_name">TeleDrive</string>
+    <string name="app_name">TeleVault</string>
 
     <!-- Shared labels and dialogs -->
     <string name="common_actions">Tindakan lainnya</string>
@@ -29,7 +29,7 @@
     <string name="transfer_error_save_failed">Gagal menyimpan unduhan</string>
     <string name="transfer_error_verify_failed">File yang diunduh tidak cocok dengan aslinya. Coba unduh lagi.</string>
     <string name="transfer_error_destination_full">Tidak ada cukup ruang kosong di lokasi penyimpanan unduhan. Membutuhkan %1$s.</string>
-    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara TeleDrive. Membutuhkan %1$s.</string>
+    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara TeleVault. Membutuhkan %1$s.</string>
     <string name="transfer_error_upload_ended">Proses unggah berhenti secara tak terduga</string>
     <string name="transfer_error_upload_stalled">Proses unggah berhenti merespons</string>
     <string name="transfer_error_upload_damaged">Unggahan tidak cocok dengan file aslinya. Coba unggah lagi.</string>

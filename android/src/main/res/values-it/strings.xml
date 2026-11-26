@@ -1,6 +1,6 @@
 <resources>
     <!-- App-wide -->
-    <string name="app_name">TeleDrive</string>
+    <string name="app_name">TeleVault</string>
 
     <!-- Shared labels and dialogs -->
     <string name="common_actions">Altre azioni</string>
@@ -29,7 +29,7 @@
     <string name="transfer_error_save_failed">Impossibile salvare il download</string>
     <string name="transfer_error_verify_failed">Il file scaricato non corrisponde all\'originale. Prova a scaricarlo di nuovo.</string>
     <string name="transfer_error_destination_full">Spazio libero insufficiente nella destinazione dei download. Sono necessari %1$s .</string>
-    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di TeleDrive. Sono necessari %1$s .</string>
+    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di TeleVault. Sono necessari %1$s .</string>
     <string name="transfer_error_upload_ended">Caricamento terminato in modo imprevisto</string>
     <string name="transfer_error_upload_stalled">Il caricamento ha smesso di rispondere</string>
     <string name="transfer_error_upload_damaged">Il caricamento non corrisponde al file originale. Riprova per caricarlo di nuovo.</string>

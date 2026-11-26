@@ -38,6 +38,10 @@ class ChannelsViewModel(
     private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
     val messages = _messages.asSharedFlow()
 
+    /** chatId -> forum drive, so the list can say whether folders become topics. */
+    private val _topics = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
+    val topics: StateFlow<Map<Long, Boolean>> = _topics.asStateFlow()
+
     init {
         refresh()
     }
@@ -59,6 +63,14 @@ class ChannelsViewModel(
             }
         }
         result
+    }
+
+    private suspend fun loadTopics() {
+        val known = mutableMapOf<Long, Boolean>()
+        for (channel in channels.value) {
+            known[channel.chatId] = channelRepository.supportsTopics(channel.chatId)
+        }
+        _topics.value = known
     }
 
     fun create(label: String) = run(UiText.Resource(Res.string.channels_creating_drive)) {
@@ -94,6 +106,7 @@ class ChannelsViewModel(
             val result = block()
             _working.value = null
             if (result is AppResult.Failure) _messages.tryEmit(result.error.toUiText())
+            runCatching { loadTopics() }
         }
     }
 

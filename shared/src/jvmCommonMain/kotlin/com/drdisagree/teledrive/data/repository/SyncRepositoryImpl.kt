@@ -96,6 +96,35 @@ class SyncRepositoryImpl(
         return runSync(incremental = false, quiet = true)
     }
 
+    /**
+     * Root folders created before topics existed, or rebuilt by a sync, get their topic here.
+     * Topics Telegram already has are adopted by name instead of duplicated.
+     */
+    private suspend fun ensureFolderTopics() {
+        val chatId = activeChannel.id() ?: return
+        if (!telegramClient.isForum(chatId)) return
+        val folders = folderDao.childrenOf(null, chatId).filter { it.trashedAt == null }
+        if (folders.isEmpty()) return
+        val existing = runCatching { telegramClient.listForumTopics(chatId) }
+            .getOrDefault(emptyList())
+        val byName = existing.associateBy { it.name.trim().lowercase() }
+        var linked = 0
+        for (folder in folders) {
+            if (folder.topicId != null) continue
+            val topicId = byName[folder.name.trim().lowercase()]?.topicId
+                ?: runCatching { telegramClient.createForumTopic(chatId, folder.name).topicId }
+                    .onFailure {
+                        SafeLog.w(TAG, "Could not create a topic for folder ${folder.id}", it)
+                    }
+                    .getOrNull()
+            if (topicId != null) {
+                folderDao.setTopicId(folder.id, topicId)
+                linked++
+            }
+        }
+        if (linked > 0) SafeLog.d(TAG, "Backfilled $linked folder topics")
+    }
+
     private suspend fun runSync(
         incremental: Boolean,
         quiet: Boolean = false
@@ -109,6 +138,10 @@ class SyncRepositoryImpl(
                 doSync(incremental, quiet).also { result ->
                     if (!incremental && result is AppResult.Success) {
                         lastFullSyncAt = System.currentTimeMillis()
+                    }
+                    if (result is AppResult.Success) {
+                        runCatching { ensureFolderTopics() }
+                            .onFailure { SafeLog.w(TAG, "Folder topic backfill failed", it) }
                     }
                 }
             } catch (e: TelegramException) {
@@ -430,13 +463,21 @@ class SyncRepositoryImpl(
         manifest: RemoteFileManifest,
         cache: MutableMap<String, String?>,
         chatId: Long,
-        messageId: Long
+        messageId: Long,
+        topicId: Int? = null
     ): String? {
         manifest.folderId?.let { id ->
             if (cache.containsValue(id)) return id
             if (folderPathResolver.exists(id, chatId)) {
                 cache[manifest.folderPath] = id
                 return id
+            }
+        }
+        // A message posted in a topic belongs to that folder even when its manifest lost the id.
+        if (topicId != null) {
+            folderDao.byTopic(chatId, topicId)?.let { folder ->
+                cache[manifest.folderPath] = folder.id
+                return folder.id
             }
         }
         if (cache.containsKey(manifest.folderPath)) return cache[manifest.folderPath]
@@ -500,7 +541,13 @@ class SyncRepositoryImpl(
             laterPart -> manifest.folderId?.takeIf {
                 folderPathResolver.exists(it, document.chatId)
             }
-            else -> resolveFolder(manifest, folderCache, document.chatId, document.messageId)
+            else -> resolveFolder(
+                manifest,
+                folderCache,
+                document.chatId,
+                document.messageId,
+                document.topicId
+            )
         }
         val folderTrashedAt = folderId?.let { folderDao.byId(it)?.trashedAt }
 

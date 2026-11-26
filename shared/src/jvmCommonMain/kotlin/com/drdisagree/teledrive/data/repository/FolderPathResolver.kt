@@ -49,6 +49,10 @@ class FolderPathResolver(
         return folder.chatId == null || folder.chatId == chatId
     }
 
+    /** Forum topic backing a folder, so its uploads land in the right topic. */
+    suspend fun topicIdOf(folderId: String?): Int? =
+        folderId?.let { folderDao.byId(it)?.topicId }
+
     /**
      * A created leaf keeps [leafId], the identity another device gave it, unless that id was
      * deleted for good.
