@@ -247,7 +247,7 @@ jobs:
           target_commitish: ${{ needs.version.outputs.sha }}
           draft: true
           files: |
-            artifacts/*.apk
+            artifacts/**/*.apk
             artifacts/*.msi
             artifacts/*.deb
             artifacts/*.AppImage
