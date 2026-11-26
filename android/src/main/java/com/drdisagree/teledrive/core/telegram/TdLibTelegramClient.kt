@@ -515,8 +515,19 @@ class TdLibTelegramClient(
                 false
             )
         )
-        SafeLog.d(TAG, "Created an additional storage group")
-        return StorageChannel(chatId = chat.id, title = title, documentCount = 0, isForum = true)
+        // The flag is applied asynchronously, so a single probe right after creation can still
+        // read false and every folder would then skip its topic.
+        val forum = awaitForumFlag(chat.id)
+        SafeLog.d(TAG, "Created an additional storage group (isForum=$forum)")
+        return StorageChannel(chatId = chat.id, title = title, documentCount = 0, isForum = forum)
+    }
+
+    private suspend fun awaitForumFlag(chatId: Long): Boolean {
+        repeat(FORUM_PROBE_ATTEMPTS) {
+            if (isForum(chatId)) return true
+            delay(FORUM_PROBE_DELAY_MS)
+        }
+        return false
     }
 
     override suspend fun isForum(chatId: Long): Boolean = runCatching {
@@ -1430,6 +1441,8 @@ class TdLibTelegramClient(
         private const val MAX_LABEL_LENGTH = 48
         private const val STORAGE_CHAT_TITLE = AppBrand.NAME
         private const val TOPIC_PAGE_LIMIT = 100
+        private const val FORUM_PROBE_ATTEMPTS = 8
+        private const val FORUM_PROBE_DELAY_MS = 500L
         private const val CLOSE_WAIT_LIMIT_MS = 5_000L
         private const val PREVIEW_PRIORITY = 1
         const val STORAGE_CHAT_MARKER = "#teledrive-storage"

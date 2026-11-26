@@ -520,6 +520,14 @@ class DesktopTelegramClient(
         return StorageChannel(chatId = chat.id, title = title, documentCount = 0, isForum = true)
     }
 
+    private suspend fun awaitForumFlag(chatId: Long): Boolean {
+        repeat(FORUM_PROBE_ATTEMPTS) {
+            if (isForum(chatId)) return true
+            delay(FORUM_PROBE_DELAY_MS)
+        }
+        return false
+    }
+
     override suspend fun isForum(chatId: Long): Boolean = runCatchingCancellable {
         val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
         val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable false
@@ -1425,6 +1433,8 @@ class DesktopTelegramClient(
         private const val MAX_LABEL_LENGTH = 48
         private const val STORAGE_CHAT_TITLE = AppBrand.NAME
         private const val TOPIC_PAGE_LIMIT = 100
+        private const val FORUM_PROBE_ATTEMPTS = 8
+        private const val FORUM_PROBE_DELAY_MS = 500L
         private const val WRONG_DATABASE_KEY_CODE = 401
         private const val CLOSE_WAIT_LIMIT_MS = 5_000L
         private const val PREVIEW_PRIORITY = 1

@@ -604,6 +604,9 @@
     <string name="channels_open_drive">Abrir drive</string>
     <string name="channels_topics_on">Tópicos ativos: pastas da raiz viram tópicos</string>
     <string name="channels_topics_off">Sem tópicos: este é um drive de canal antigo</string>
+    <string name="channels_topics_fix">Criar tópicos agora</string>
+    <string name="channels_creating_topics">Criando tópicos…</string>
+    <string name="channels_topics_created">%1$d tópicos vinculados</string>
     <string name="channels_opening_drive">Abrindo drive</string>
     <string name="channels_removed_missing">%1$d drive cujo canal não existe mais foi removido</string>
     <string name="channels_rename_drive">Renomear drive</string>

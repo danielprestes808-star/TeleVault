@@ -100,19 +100,27 @@ class SyncRepositoryImpl(
      * Root folders created before topics existed, or rebuilt by a sync, get their topic here.
      * Topics Telegram already has are adopted by name instead of duplicated.
      */
-    private suspend fun ensureFolderTopics() {
-        val chatId = activeChannel.id() ?: return
-        if (!telegramClient.isForum(chatId)) return
-        val folders = folderDao.childrenOf(null, chatId).filter { it.trashedAt == null }
-        if (folders.isEmpty()) return
-        val existing = runCatching { telegramClient.listForumTopics(chatId) }
+    private suspend fun ensureFolderTopics(chatId: Long? = null): Int {
+        val channelId = chatId ?: activeChannel.id() ?: return 0
+        // Reported, not enforced: the probe can lag right after a drive is created, and creating a
+        // topic already fails harmlessly on a chat that is not a forum.
+        val forum = runCatching { telegramClient.isForum(channelId) }.getOrDefault(false)
+        val folders = folderDao.childrenOf(null, channelId).filter { it.trashedAt == null }
+        if (folders.isEmpty()) {
+            SafeLog.d(TAG, "Topic repair: no root folders in $channelId, isForum=$forum")
+            return 0
+        }
+        val existing = runCatching { telegramClient.listForumTopics(channelId) }
+            .onFailure {
+                SafeLog.w(TAG, "Could not list topics of $channelId (isForum=$forum)", it)
+            }
             .getOrDefault(emptyList())
         val byName = existing.associateBy { it.name.trim().lowercase() }
         var linked = 0
         for (folder in folders) {
             if (folder.topicId != null) continue
             val topicId = byName[folder.name.trim().lowercase()]?.topicId
-                ?: runCatching { telegramClient.createForumTopic(chatId, folder.name).topicId }
+                ?: runCatching { telegramClient.createForumTopic(channelId, folder.name).topicId }
                     .onFailure {
                         SafeLog.w(TAG, "Could not create a topic for folder ${folder.id}", it)
                     }
@@ -122,8 +130,15 @@ class SyncRepositoryImpl(
                 linked++
             }
         }
-        if (linked > 0) SafeLog.d(TAG, "Backfilled $linked folder topics")
+        SafeLog.d(
+            TAG,
+            "Topic repair on $channelId: isForum=$forum, folders=${folders.size}, " +
+                    "existing=${existing.size}, linked=$linked"
+        )
+        return linked
     }
+
+    override suspend fun repairFolderTopics(chatId: Long): Int = ensureFolderTopics(chatId)
 
     private suspend fun runSync(
         incremental: Boolean,

@@ -603,7 +603,10 @@
     <string name="channels_no_drives_yet">No drives yet</string>
     <string name="channels_open_drive">Open drive</string>
     <string name="channels_topics_on">Topics on: root folders become topics</string>
-    <string name="channels_topics_off">No topics: this is an old channel drive</string>    <string name="channels_opening_drive">Opening drive</string>
+    <string name="channels_topics_off">No topics: this is an old channel drive</string>
+    <string name="channels_topics_fix">Create topics now</string>
+    <string name="channels_creating_topics">Creating topics…</string>
+    <string name="channels_topics_created">%1$d topics linked</string>    <string name="channels_opening_drive">Opening drive</string>
     <string name="channels_removed_missing">Removed %1$d drive whose channel no longer exists</string>
     <string name="channels_rename_drive">Rename drive</string>
     <string name="channels_renames_channel_telegram_well">Renames the channel in Telegram as well.</string>

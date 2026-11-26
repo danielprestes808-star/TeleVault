@@ -28,6 +28,9 @@ interface ChannelRepository {
 
     suspend fun backupFolders(chatId: Long): Set<String>
 
+    /** Creates the missing topics of root folders and returns how many were linked. */
+    suspend fun repairTopics(chatId: Long): AppResult<Int>
+
     /** True when the drive is a forum, so its root folders can own topics. */
     suspend fun supportsTopics(chatId: Long): Boolean
 

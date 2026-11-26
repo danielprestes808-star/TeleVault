@@ -16,6 +16,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +53,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -97,6 +99,7 @@ import com.drdisagree.teledrive.resources.channels_drive_name
 import com.drdisagree.teledrive.resources.channels_look_drives
 import com.drdisagree.teledrive.resources.channels_new_drive
 import com.drdisagree.teledrive.resources.channels_no_drives_yet
+import com.drdisagree.teledrive.resources.channels_topics_fix
 import com.drdisagree.teledrive.resources.channels_topics_off
 import com.drdisagree.teledrive.resources.channels_topics_on
 import com.drdisagree.teledrive.resources.channels_open_drive
@@ -239,6 +242,7 @@ fun ChannelsScreen(
                 ChannelRow(
                     channel = channel,
                     topicsEnabled = topics[channel.chatId],
+                    onFixTopics = { viewModel.fixTopics(channel.chatId) },
                     onOpen = { viewModel.switchTo(channel.chatId) },
                     onRename = { renameTarget = channel },
                     onDelete = { deleteTarget = channel },
@@ -264,6 +268,7 @@ fun ChannelsScreen(
 private fun ChannelRow(
     channel: DriveChannel,
     topicsEnabled: Boolean?,
+    onFixTopics: () -> Unit,
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -332,6 +337,17 @@ private fun ChannelRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (topicsEnabled == false) {
+                    TextButton(
+                        onClick = onFixTopics,
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.channels_topics_fix),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
             }
         }
         AnimatedVisibility(

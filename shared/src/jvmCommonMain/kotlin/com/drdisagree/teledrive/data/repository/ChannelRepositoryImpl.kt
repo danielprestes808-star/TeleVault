@@ -227,6 +227,10 @@ class ChannelRepositoryImpl(
     override suspend fun supportsTopics(chatId: Long): Boolean =
         runCatching { telegramClient.isForum(chatId) }.getOrDefault(false)
 
+    override suspend fun repairTopics(chatId: Long): AppResult<Int> = runTelegram {
+        AppResult.Success(syncRepository.repairFolderTopics(chatId))
+    }
+
     /**
      * Fetched on every refresh so a changed picture propagates; a failed fetch keeps the last one.
      */

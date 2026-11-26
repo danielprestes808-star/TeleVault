@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.app_drive_recreated
 import com.drdisagree.teledrive.resources.channels_creating_drive
+import com.drdisagree.teledrive.resources.channels_creating_topics
 import com.drdisagree.teledrive.resources.channels_deleting
 import com.drdisagree.teledrive.resources.channels_looking_for_drives
 import com.drdisagree.teledrive.resources.channels_opening_drive
 import com.drdisagree.teledrive.resources.channels_removed_missing
 import com.drdisagree.teledrive.resources.channels_renaming
+import com.drdisagree.teledrive.resources.channels_topics_created
 import com.drdisagree.teledrive.resources.message_created_drive
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.domain.model.DriveChannel
@@ -97,6 +99,19 @@ class ChannelsViewModel(
 
     fun deleteRemotely(chatId: Long) = run(UiText.Resource(Res.string.channels_deleting)) {
         channelRepository.deleteRemotely(chatId)
+    }
+
+    fun fixTopics(chatId: Long) = run(UiText.Resource(Res.string.channels_creating_topics)) {
+        when (val result = channelRepository.repairTopics(chatId)) {
+            is AppResult.Success -> {
+                _messages.tryEmit(
+                    UiText.Resource(Res.string.channels_topics_created, result.value)
+                )
+                result
+            }
+
+            is AppResult.Failure -> result
+        }
     }
 
     private fun run(label: UiText, block: suspend () -> AppResult<*>) {

@@ -30,4 +30,7 @@ interface SyncRepository {
 
     /** Runs until canceled, while the app is in the foreground. */
     suspend fun followRemoteChanges()
+
+    /** Creates the missing topics of root folders and returns how many were linked. */
+    suspend fun repairFolderTopics(chatId: Long): Int
 }
