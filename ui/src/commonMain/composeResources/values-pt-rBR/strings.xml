@@ -743,6 +743,7 @@
     <string name="settings_compact_layout">Layout compacto</string>
     <string name="settings_dynamic_color">Cor dinâmica</string>
     <string name="settings_drive_colors">Cores do Drive</string>
+    <string name="settings_backup_everything_automatic">Nada selecionado significa tudo: todas as pastas do celular e todos os álbuns da galeria entram no backup automaticamente. As opções abaixo só restringem.</string>
     <string name="settings_drive_colors_subtitle">Paleta azul e branca, igual ao Google Drive</string>
     <string name="settings_gallery_grid_columns">Colunas da grade na galeria</string>
     <string name="settings_gallery_grid_view">Visualização em grade na galeria</string>

@@ -742,6 +742,7 @@
     <string name="settings_compact_layout">Compact layout</string>
     <string name="settings_dynamic_color">Dynamic color</string>
     <string name="settings_drive_colors">Drive colors</string>
+    <string name="settings_backup_everything_automatic">Nothing selected means everything: every folder on the phone and every gallery album is backed up automatically. The options below only narrow that down.</string>
     <string name="settings_drive_colors_subtitle">Blue and white palette, like Google Drive</string>
     <string name="settings_gallery_grid_columns">Gallery grid columns</string>
     <string name="settings_gallery_grid_view">Grid view in gallery</string>

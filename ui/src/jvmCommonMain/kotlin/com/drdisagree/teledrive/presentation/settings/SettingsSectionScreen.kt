@@ -83,6 +83,7 @@ import com.drdisagree.teledrive.resources.settings_auto_lock
 import com.drdisagree.teledrive.resources.settings_automatic_backup
 import com.drdisagree.teledrive.resources.settings_back_new_media_instantly
 import com.drdisagree.teledrive.resources.settings_background_playback
+import com.drdisagree.teledrive.resources.settings_backup_everything_automatic
 import com.drdisagree.teledrive.resources.settings_backup_folders_title
 import com.drdisagree.teledrive.resources.settings_backup_interval
 import com.drdisagree.teledrive.resources.settings_backup_results
@@ -535,18 +536,18 @@ private fun BackupSection(
     val backupFolders by viewModel.backupFolders.collectAsStateWithLifecycle()
     val galleryAlbums by viewModel.galleryAlbums.collectAsStateWithLifecycle()
 
-    if (prefs.autoBackupEnabled && backupFolders.isEmpty() && galleryAlbums.isEmpty()) {
+    if (backupFolders.isEmpty() && galleryAlbums.isEmpty()) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.errorContainer,
+            color = MaterialTheme.colorScheme.secondaryContainer,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
             Text(
-                text = stringResource(Res.string.settings_no_folders_selected),
+                text = stringResource(Res.string.settings_backup_everything_automatic),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.padding(16.dp)
             )
         }

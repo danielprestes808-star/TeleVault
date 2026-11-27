@@ -87,11 +87,14 @@ class BackupRepositoryImpl(
         } else {
             emptySet()
         }
+        // Nothing picked means everything: the whole shared storage is walked, so a fresh install
+        // backs up the phone without a folder dialog.
+        val selectedFolders = folders.ifEmpty { defaultBackupRoots() }
         // The gallery is read straight from the device, so albums need no folder selection.
         val albums = runCatching { albumSource.albums() }
             .onFailure { SafeLog.w(TAG, "Could not read gallery albums", it) }
             .getOrDefault(emptyList())
-        if (folders.isEmpty() && albums.isEmpty()) {
+        if (selectedFolders.isEmpty() && albums.isEmpty()) {
             return AppResult.Failure(
                 AppError.UnsupportedOperation(
                     "No backup folders selected. Pick folders in Settings, " +
@@ -106,7 +109,7 @@ class BackupRepositoryImpl(
         val skipHidden = exclusions.any { it.type == ExclusionType.HIDDEN }
         val candidates = mutableListOf<File>()
         var unreadable = 0
-        for (folderPath in folders) {
+        for (folderPath in selectedFolders) {
             val root = File(folderPath)
             if (!root.exists()) continue
             if (root.listFiles() == null) {
@@ -115,7 +118,11 @@ class BackupRepositoryImpl(
                 continue
             }
             root.walkTopDown()
-                .onEnter { dir -> dir == root || !skipHidden || !isHiddenName(dir) }
+                .onEnter { dir ->
+                    dir == root || (
+                            (!skipHidden || !isHiddenName(dir)) && !isSystemDirectory(dir, root)
+                            )
+                }
                 .filter { it.isFile && it.length() > 0 }
                 .forEach { candidates.add(it) }
         }
@@ -547,6 +554,16 @@ class BackupRepositoryImpl(
      */
     private fun isHiddenName(file: File): Boolean = file.name.startsWith('.')
 
+    /// Everything under the shared storage is backed up when the user picked nothing.
+    private fun defaultBackupRoots(): Set<String> =
+        storagePaths.externalStorageRoot?.absolutePath?.let { setOf(it) } ?: emptySet()
+
+    /** App-private data and the recycle bin are not user files. */
+    private fun isSystemDirectory(dir: File, root: File): Boolean {
+        if (dir.parentFile != root) return false
+        return dir.name in SYSTEM_DIRECTORIES
+    }
+
     private data class PlannedUpload(
         val file: File?,
         val media: MediaItem?,
@@ -563,5 +580,7 @@ class BackupRepositoryImpl(
         private const val TAG = "BackupRepository"
         private const val ENQUEUE_BATCH = 500
         private const val VOLUME_MOUNT_ROOT = "/storage/"
+
+        private val SYSTEM_DIRECTORIES = setOf("Android", ".Trash", ".trash", "LOST.DIR")
     }
 }
