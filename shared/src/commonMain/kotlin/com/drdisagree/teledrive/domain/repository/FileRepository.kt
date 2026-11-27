@@ -73,6 +73,12 @@ interface FileRepository {
 
     suspend fun createFolder(parentId: String?, name: String): AppResult<DriveFolder>
 
+    /**
+     * Gives a root folder its forum topic, adopting one that already carries the name. Returns the
+     * topic id, or null when the drive is not a forum or the folder is not at the root.
+     */
+    suspend fun ensureFolderTopic(folderId: String): Int?
+
     suspend fun folderNamesIn(parentId: String?): List<String>
 
     suspend fun fileIdsNamed(folderId: String?, name: String): List<String>

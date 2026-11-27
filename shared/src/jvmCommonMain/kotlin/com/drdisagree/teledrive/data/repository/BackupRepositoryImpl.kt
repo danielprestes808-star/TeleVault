@@ -13,6 +13,7 @@ import com.drdisagree.teledrive.core.media.MediaMetadataExtractor
 import com.drdisagree.teledrive.core.transfer.BackupSessionTracker
 import com.drdisagree.teledrive.data.local.dao.BackupDao
 import com.drdisagree.teledrive.data.local.dao.FileDao
+import com.drdisagree.teledrive.data.local.dao.FolderDao
 import com.drdisagree.teledrive.data.local.dao.TransferDao
 import com.drdisagree.teledrive.data.local.entity.BackupRecordEntity
 import com.drdisagree.teledrive.data.local.entity.BackupSessionEntity
@@ -47,6 +48,7 @@ import kotlinx.coroutines.withContext
 class BackupRepositoryImpl(
     private val backupDao: BackupDao,
     private val fileDao: FileDao,
+    private val folderDao: FolderDao,
     private val transferDao: TransferDao,
     private val transferRepository: TransferRepositoryImpl,
     private val backupSessionTracker: BackupSessionTracker,
@@ -164,10 +166,23 @@ class BackupRepositoryImpl(
             val albums = runCatching { albumSource.albums() }
                 .onFailure { SafeLog.w(TAG, "Could not read gallery albums", it) }
                 .getOrDefault(emptyList())
+            var topicProbeExhausted = false
             for (album in albums) {
                 val folderId = folderPathResolver.resolveOrCreate(
                     album.name, chatId = activeChatId
                 )
+                // The album folder is a topic in a forum drive, created as the album shows up. One
+                // failed probe means this drive has no topics, so the rest of the albums skip it.
+                if (folderId != null && !topicProbeExhausted &&
+                    folderDao.byId(folderId)?.topicId == null
+                ) {
+                    val linked = runCatching {
+                        fileRepository.ensureFolderTopic(folderId)
+                    }.onFailure {
+                        SafeLog.w(TAG, "Could not link a topic to album ${album.name}", it)
+                    }.getOrNull()
+                    if (linked == null) topicProbeExhausted = true
+                }
                 for (item in album.items) {
                     val record = backupDao.recordByPath(item.key, activeChatId)
                     val decision = decideBackupAction(

@@ -46,6 +46,7 @@ class BackupScanTest {
     private val root: File = Files.createTempDirectory("storage").toFile()
     private val media = File(root, "WhatsApp/Media").apply { mkdirs() }
     private var kicks = 0
+    private val topicRequests = mutableListOf<String>()
 
     @After
     fun tearDown() {
@@ -156,6 +157,7 @@ class BackupScanTest {
         val second = database.fileDao().byLocalPath(camera.items[1].key, TEST_CHAT)!!
         assertEquals(folder.id, first.folderId)
         assertEquals(folder.id, second.folderId)
+        assertTrue(topicRequests.contains(folder.id))
         assertEquals(BackupState.QUEUED, first.backupState)
         markAlbumBackedUp(first.id, camera.items[0])
         markAlbumBackedUp(second.id, camera.items[1])
@@ -286,6 +288,7 @@ class BackupScanTest {
     ) = BackupRepositoryImpl(
         backupDao = database.backupDao(),
         fileDao = database.fileDao(),
+        folderDao = database.folderDao(),
         transferDao = database.transferDao(),
         transferRepository = transfers(),
         backupSessionTracker = CountingBackupSessionTracker(
@@ -309,6 +312,11 @@ class BackupScanTest {
                 localPath: String,
                 folderId: suspend () -> String?
             ) = null
+
+            override suspend fun ensureFolderTopic(folderId: String): Int? {
+                topicRequests.add(folderId)
+                return 1
+            }
         },
         channelRepository = object : ChannelRepository by unused() {
             override suspend fun backupFolders(chatId: Long) =

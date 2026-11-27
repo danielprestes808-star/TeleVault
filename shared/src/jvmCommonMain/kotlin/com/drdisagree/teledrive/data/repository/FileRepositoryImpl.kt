@@ -296,23 +296,27 @@ class FileRepositoryImpl(
         )
         folderDao.upsert(folder)
         // A root folder owns a forum topic when the drive is a forum, so Telegram shows it too.
-        if (parentId == null) {
-            val chatId = activeChannel.id()
-            if (chatId != null) {
-                val topicId = runCatching {
-                    if (telegramClient.isForum(chatId)) {
-                        telegramClient.createForumTopic(chatId, sanitized).topicId
-                    } else {
-                        null
-                    }
-                }.onFailure {
-                    SafeLog.w(TAG, "Could not create a topic for folder ${folder.id}", it)
-                }.getOrNull()
-                if (topicId != null) folderDao.setTopicId(folder.id, topicId)
-            }
-        }
+        if (parentId == null) ensureFolderTopic(folder.id)
         markFolderStateDirty()
         return AppResult.Success((folderDao.byId(folder.id) ?: folder).toDomain())
+    }
+
+    override suspend fun ensureFolderTopic(folderId: String): Int? {
+        val folder = folderDao.byId(folderId) ?: return null
+        folder.topicId?.let { return it }
+        if (folder.parentId != null) return null
+        val chatId = folder.chatId ?: activeChannel.id() ?: return null
+        val topicId = runCatching {
+            if (!telegramClient.isForum(chatId)) return@runCatching null
+            val existing = telegramClient.listForumTopics(chatId)
+            existing.firstOrNull { it.name.trim().equals(folder.name.trim(), ignoreCase = true) }
+                ?.topicId
+                ?: telegramClient.createForumTopic(chatId, folder.name).topicId
+        }.onFailure {
+            SafeLog.w(TAG, "Could not create a topic for folder $folderId", it)
+        }.getOrNull()
+        if (topicId != null) folderDao.setTopicId(folderId, topicId)
+        return topicId
     }
 
     override suspend fun renameFile(id: String, newName: String): AppResult<Unit> {
