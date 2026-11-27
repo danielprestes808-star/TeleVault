@@ -150,3 +150,32 @@ Compilações executadas após as mudanças:
 - `:ui:compileKotlinDesktop`
 - `:android:compileDebugKotlin`
 - `:desktop:compileKotlin`
+
+## Próximas implementações sugeridas
+
+### Funções
+
+1. **Interruptor por álbum**: guardar os álbuns excluídos por drive e pular no scan, para quem não
+   quer o álbum "Screenshots" no cofre.
+2. **Backup só em Wi-Fi/carregando por álbum**: hoje é global; por álbum evita subir vídeo grande no
+   4G.
+3. **Progresso do primeiro backup**: barra com bytes totais e ETA na tela inicial, em vez de só a
+   contagem de arquivos.
+4. **Histórico de versões**: `editDocument` no Telegram guarda versões do mesmo arquivo; permite
+   "restaurar versão anterior" para documentos.
+5. **Link de compartilhamento**: `getMessageLink` para gerar link público por arquivo.
+6. **Offline por pasta**: marcar uma pasta para manter cópia local e sincronizar como o Drive.
+7. **Deduplicação por hash entre drives**: ao trocar de drive, adotar o upload existente em vez de
+   subir de novo.
+
+### Interface
+
+8. **Tela de álbuns com capa**: grade com a primeira foto de cada álbum, contagem e estado do
+   backup, no lugar da lista de texto em Ajustes.
+9. **Barra de progresso por álbum** durante o backup, com pausa individual.
+10. **Estado vazio do drive** com o mesmo desenho do Drive ("arraste arquivos para cá", botão
+    "Enviar").
+11. **Seletor de conta/drive no topo** (avatar + nome) em vez de esconder em Ajustes → Canais.
+12. **Busca com filtros por tipo** (fotos, vídeos, documentos) reaproveitando a barra que já existe.
+13. **Tema com cores do Drive** (azul/branco) como opção de aparência, além do dinâmico.
+
