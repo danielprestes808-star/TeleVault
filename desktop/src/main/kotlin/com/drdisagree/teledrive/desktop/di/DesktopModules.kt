@@ -49,24 +49,7 @@ import com.drdisagree.teledrive.core.transfer.TransferErrorMessages
 import com.drdisagree.teledrive.core.transfer.TransferScheduler
 import com.drdisagree.teledrive.core.transfer.transferEngineModule
 import com.drdisagree.teledrive.core.update.UpdateChecker
-import com.drdisagree.teledrive.data.local.database.MIGRATION_10_11
-import com.drdisagree.teledrive.data.local.database.MIGRATION_11_12
-import com.drdisagree.teledrive.data.local.database.MIGRATION_12_13
-import com.drdisagree.teledrive.data.local.database.MIGRATION_13_14
-import com.drdisagree.teledrive.data.local.database.MIGRATION_14_15
-import com.drdisagree.teledrive.data.local.database.MIGRATION_15_16
-import com.drdisagree.teledrive.data.local.database.MIGRATION_16_17
-import com.drdisagree.teledrive.data.local.database.MIGRATION_17_18
-import com.drdisagree.teledrive.data.local.database.MIGRATION_18_19
-import com.drdisagree.teledrive.data.local.database.MIGRATION_1_2
-import com.drdisagree.teledrive.data.local.database.MIGRATION_2_3
-import com.drdisagree.teledrive.data.local.database.MIGRATION_3_4
-import com.drdisagree.teledrive.data.local.database.MIGRATION_4_5
-import com.drdisagree.teledrive.data.local.database.MIGRATION_5_6
-import com.drdisagree.teledrive.data.local.database.MIGRATION_6_7
-import com.drdisagree.teledrive.data.local.database.MIGRATION_7_8
-import com.drdisagree.teledrive.data.local.database.MIGRATION_8_9
-import com.drdisagree.teledrive.data.local.database.MIGRATION_9_10
+import com.drdisagree.teledrive.data.local.database.ALL_MIGRATIONS
 import com.drdisagree.teledrive.data.local.database.TeleDriveDatabase
 import com.drdisagree.teledrive.data.local.database.daosModule
 import com.drdisagree.teledrive.data.repository.LocalDataWiper
@@ -149,6 +132,10 @@ val desktopModule = module {
     singleOf(::DesktopPendingShare) bind PendingShare::class
     singleOf(::DesktopLocalCopyDeleter) bind LocalCopyDeleter::class
     singleOf(::DesktopMediaMetadataExtractor) bind MediaMetadataExtractor::class
+    // Picked up by TransferExecutor and by the album scan; the desktop has no content URIs and no
+    // gallery albums, so both resolve to their plain implementations.
+    single<LocalFileAccess> { PlainLocalFileAccess }
+    single<MediaAlbumSource> { NoMediaAlbums }
     singleOf(::DesktopThumbnailStore) bind ThumbnailStore::class
     singleOf(::NoopThumbnailMemoryCache) bind ThumbnailMemoryCache::class
     singleOf(::CountingBackupSessionTracker) bind BackupSessionTracker::class
@@ -173,26 +160,7 @@ val desktopModule = module {
         Room.databaseBuilder<TeleDriveDatabase>(
             name = File(storagePaths.filesDir, "teledrive.db").absolutePath
         )
-            .addMigrations(
-                MIGRATION_1_2,
-                MIGRATION_2_3,
-                MIGRATION_3_4,
-                MIGRATION_4_5,
-                MIGRATION_5_6,
-                MIGRATION_6_7,
-                MIGRATION_7_8,
-                MIGRATION_8_9,
-                MIGRATION_9_10,
-                MIGRATION_10_11,
-                MIGRATION_11_12,
-                MIGRATION_12_13,
-                MIGRATION_13_14,
-                MIGRATION_14_15,
-                MIGRATION_15_16,
-                MIGRATION_16_17,
-                MIGRATION_17_18,
-                MIGRATION_18_19
-            )
+            .addMigrations(*ALL_MIGRATIONS)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()

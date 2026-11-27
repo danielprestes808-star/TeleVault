@@ -29,6 +29,9 @@ import com.drdisagree.teledrive.data.local.entity.StorageChannelEntity
 import com.drdisagree.teledrive.data.local.entity.ThumbnailEntity
 import com.drdisagree.teledrive.data.local.entity.TransferEntity
 
+/** Read by the migration coverage test, so the annotation and the check cannot drift. */
+const val TELE_DRIVE_DATABASE_VERSION = 19
+
 @Database(
     entities = [
         FileEntity::class,
@@ -45,7 +48,7 @@ import com.drdisagree.teledrive.data.local.entity.TransferEntity
         ProxyEntity::class,
         FolderTombstoneEntity::class
     ],
-    version = 19,
+    version = TELE_DRIVE_DATABASE_VERSION,
     exportSchema = true
 )
 @ConstructedBy(TeleDriveDatabaseConstructor::class)
