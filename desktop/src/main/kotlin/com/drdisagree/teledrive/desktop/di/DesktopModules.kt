@@ -41,6 +41,8 @@ import com.drdisagree.teledrive.core.telegram.TdlibDatabaseKeyProvider
 import com.drdisagree.teledrive.core.telegram.TelegramClient
 import com.drdisagree.teledrive.core.telegram.TelegramPacer
 import com.drdisagree.teledrive.core.transfer.BackupResumeScheduler
+import com.drdisagree.teledrive.core.transfer.BackupScanScheduler
+import com.drdisagree.teledrive.core.transfer.InlineBackupScanScheduler
 import com.drdisagree.teledrive.core.transfer.BackupSessionTracker
 import com.drdisagree.teledrive.core.transfer.CountingBackupSessionTracker
 import com.drdisagree.teledrive.core.transfer.DamagedUploadNotifier
@@ -141,6 +143,7 @@ val desktopModule = module {
     singleOf(::CountingBackupSessionTracker) bind BackupSessionTracker::class
     singleOf(::DesktopTransferScheduler) bind TransferScheduler::class
     singleOf(::DesktopBackupResumeScheduler) bind BackupResumeScheduler::class
+    single<BackupScanScheduler> { InlineBackupScanScheduler }
     singleOf(::DesktopMaintenanceScheduler) bind MaintenanceScheduler::class
     singleOf(::DesktopLocalDataWiper) bind LocalDataWiper::class
     singleOf(::DesktopPublishScheduler) bind PublishScheduler::class

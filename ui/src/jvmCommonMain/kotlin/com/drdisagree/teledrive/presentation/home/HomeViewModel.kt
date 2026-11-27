@@ -13,6 +13,7 @@ import com.drdisagree.teledrive.core.transfer.BackupGate
 import com.drdisagree.teledrive.data.local.dao.FileDao
 import com.drdisagree.teledrive.data.local.dao.FolderDao
 import com.drdisagree.teledrive.data.repository.ActiveChannel
+import com.drdisagree.teledrive.core.transfer.BackupScanScheduler
 import com.drdisagree.teledrive.domain.model.BackupTrigger
 import com.drdisagree.teledrive.domain.model.DriveChannel
 import com.drdisagree.teledrive.domain.model.StorageSlice
@@ -57,6 +58,7 @@ class HomeViewModel(
     private val fileRepository: FileRepository,
     private val transferRepository: TransferRepository,
     private val backupRepository: BackupRepository,
+    private val backupScanScheduler: BackupScanScheduler,
     private val syncRepository: SyncRepository,
     private val telegramAuthRepository: TelegramAuthRepository,
     private val networkMonitor: NetworkMonitor,
@@ -252,6 +254,11 @@ class HomeViewModel(
 
     fun scanNow() {
         if (_scanning.value) return
+        // Android scans in a worker, so leaving the screen does not cancel half the scan.
+        if (backupScanScheduler.scheduleScan()) {
+            _messages.tryEmit(UiText.Resource(Res.string.home_backing_up_new_files))
+            return
+        }
         viewModelScope.launch {
             _scanning.value = true
             val message = when (val result = backupRepository.startBackup(BackupTrigger.MANUAL)) {

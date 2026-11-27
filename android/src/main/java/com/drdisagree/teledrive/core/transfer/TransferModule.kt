@@ -17,6 +17,7 @@ val transferModule = module {
     singleOf(::MediaTriggerScheduler)
     singleOf(::WorkTransferScheduler) bind TransferScheduler::class
     singleOf(::WorkBackupResumeScheduler) bind BackupResumeScheduler::class
+    singleOf(::WorkBackupScanScheduler) bind BackupScanScheduler::class
     single { MediaStoreWatcher(androidContext(), get(), lazy { get<BackupRepository>() }) }
     workerOf(::BackupResumeWorker)
     workerOf(::CacheCleanupWorker)

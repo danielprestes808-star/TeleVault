@@ -2,12 +2,14 @@ package com.drdisagree.teledrive.core.files
 
 import android.content.ContentUris
 import android.content.Context
+import android.os.Environment
 import android.os.Build
 import android.provider.MediaStore
 import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.media.MediaAlbum
 import com.drdisagree.teledrive.core.media.MediaAlbumSource
 import com.drdisagree.teledrive.core.media.MediaItem
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -47,6 +49,10 @@ class MediaStoreAlbumSource(
             add(MediaStore.MediaColumns.HEIGHT)
             add(MediaStore.MediaColumns.DATE_TAKEN)
             add(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+            add(MediaStore.MediaColumns.DATA)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(MediaStore.MediaColumns.RELATIVE_PATH)
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 add(MediaStore.MediaColumns.DURATION)
                 add(MediaStore.MediaColumns.IS_PENDING)
@@ -77,6 +83,12 @@ class MediaStoreAlbumSource(
             val bucketColumn =
                 cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
             val durationColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DURATION)
+            val dataColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+            val relativeColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+            } else {
+                -1
+            }
 
             while (cursor.moveToNext()) {
                 val name = cursor.getStringOrNull(nameColumn) ?: continue
@@ -94,11 +106,20 @@ class MediaStoreAlbumSource(
                     height = cursor.getIntOrNull(heightColumn),
                     durationMs = cursor.getIntOrNull(durationColumn)?.toLong()
                         ?.takeIf { it > 0 && mime.startsWith("video/") },
-                    capturedAt = cursor.getLongOrNull(takenColumn)?.takeIf { it > 0 }
+                    capturedAt = cursor.getLongOrNull(takenColumn)?.takeIf { it > 0 },
+                    localPath = cursor.getStringOrNull(dataColumn)
+                        ?: relativePathOf(cursor.getStringOrNull(relativeColumn), name)
                 )
                 into.getOrPut(album) { mutableListOf() }.add(item)
             }
         }
+    }
+
+    /** DATA is deprecated on Q and up, so the relative path rebuilds it when it is empty. */
+    private fun relativePathOf(relativePath: String?, name: String): String? {
+        if (relativePath.isNullOrBlank()) return null
+        val root = Environment.getExternalStorageDirectory()?.absolutePath ?: return null
+        return File(root, relativePath + name).absolutePath
     }
 
     /** The album name is the folder name, so a separator would split it into a subfolder. */

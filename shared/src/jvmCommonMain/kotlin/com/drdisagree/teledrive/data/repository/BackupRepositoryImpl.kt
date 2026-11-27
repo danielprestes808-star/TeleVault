@@ -112,6 +112,14 @@ class BackupRepositoryImpl(
         val maxSizeBytes = prefs.backupMaxFileSizeMb.toLong() * 1024 * 1024
         val skipHidden = exclusions.any { it.type == ExclusionType.HIDDEN }
         val candidates = mutableListOf<File>()
+        // Every gallery item the album pipeline handles, by the path it lives on. The folder walk
+        // skips these, so a photo is planned once, under its content URI, instead of twice.
+        val albumPaths = albums
+            .flatMap { it.items }
+            .mapNotNull { it.localPath }
+            .mapTo(HashSet()) { canonicalOf(it) }
+        val seenPaths = HashSet<String>()
+        var coveredByAlbum = 0
         var unreadable = 0
         var skippedByPolicy = 0
         var deferredByPolicy = 0
@@ -130,7 +138,16 @@ class BackupRepositoryImpl(
                             )
                 }
                 .filter { it.isFile && it.length() > 0 }
-                .forEach { candidates.add(it) }
+                .forEach { file ->
+                    val path = canonicalOf(file.absolutePath)
+                    when {
+                        path in albumPaths -> coveredByAlbum++
+                        seenPaths.add(path) -> candidates.add(file)
+                    }
+                }
+        }
+        if (coveredByAlbum > 0) {
+            SafeLog.d(TAG, "Backup scan: $coveredByAlbum files already covered by an album")
         }
 
         if (skippedByPolicy > 0 || deferredByPolicy > 0) {
@@ -188,6 +205,7 @@ class BackupRepositoryImpl(
 
         if (albums.isNotEmpty()) {
             var topicProbeExhausted = false
+            val seenAlbumKeys = HashSet<String>()
             val policies = if (activeChatId != null) {
                 runCatching { channelRepository.albumPolicies(activeChatId) }
                     .getOrDefault(emptyMap())
@@ -221,6 +239,7 @@ class BackupRepositoryImpl(
                     if (linked == null) topicProbeExhausted = true
                 }
                 for (item in album.items) {
+                    if (!seenAlbumKeys.add(item.key)) continue
                     val record = backupDao.recordByPath(item.key, activeChatId)
                     val decision = decideBackupAction(
                         candidate = ExclusionCandidate(
@@ -581,6 +600,10 @@ class BackupRepositoryImpl(
      * so only the item itself is hidden.
      */
     private fun isHiddenName(file: File): Boolean = file.name.startsWith('.')
+
+    /** Two selections can name the same file; the canonical path is what decides identity. */
+    private fun canonicalOf(path: String): String =
+        runCatching { File(path).canonicalPath }.getOrDefault(path)
 
     /// Everything under the shared storage is backed up when the user picked nothing.
     private fun defaultBackupRoots(): Set<String> =

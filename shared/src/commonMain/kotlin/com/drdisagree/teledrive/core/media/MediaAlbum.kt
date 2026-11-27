@@ -16,7 +16,12 @@ data class MediaItem(
     val width: Int? = null,
     val height: Int? = null,
     val durationMs: Long? = null,
-    val capturedAt: Long? = null
+    val capturedAt: Long? = null,
+    /**
+     * Where the file lives on disk, when the platform knows. The folder walk uses it to skip what
+     * the album pipeline already covers, so one photo is never planned twice under two identities.
+     */
+    val localPath: String? = null
 )
 
 /** A gallery album, which becomes one folder in the drive and one topic in a forum drive. */

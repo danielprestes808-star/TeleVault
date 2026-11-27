@@ -38,6 +38,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -189,6 +190,35 @@ class BackupScanTest {
     }
 
     @Test
+    fun `a photo covered by an album is not planned twice`() = runBlocking {
+        val dcim = File(root, "DCIM/Camera").apply { mkdirs() }
+        val photo = File(dcim, "IMG_1.jpg").apply { writeText("abc") }
+        val album = MediaAlbum(
+            name = "Camera",
+            items = listOf(
+                galleryItem(
+                    id = "1",
+                    name = "IMG_1.jpg",
+                    size = photo.length(),
+                    modifiedAt = 1_000,
+                    localPath = photo.absolutePath
+                )
+            )
+        )
+
+        val session = backups(
+            exclude = null,
+            albums = FixedAlbums(album),
+            selectedFolders = setOf(dcim.absolutePath)
+        ).startBackup(BackupTrigger.MANUAL)
+
+        val id = (session as AppResult.Success).value!!
+        assertEquals(1, database.backupDao().sessionById(id)!!.totalFiles)
+        assertNull(database.fileDao().byLocalPath(photo.absolutePath, TEST_CHAT))
+        assertNotNull(database.fileDao().byLocalPath(album.items[0].key, TEST_CHAT))
+    }
+
+    @Test
     fun `a gallery album is backed up without any folder selected`() = runBlocking {
         val camera = MediaAlbum("Camera", listOf(galleryItem("9", "IMG_9.jpg", 3, 1_000)))
 
@@ -231,12 +261,19 @@ class BackupScanTest {
         )
     }
 
-    private fun galleryItem(id: String, name: String, size: Long, modifiedAt: Long) = MediaItem(
+    private fun galleryItem(
+        id: String,
+        name: String,
+        size: Long,
+        modifiedAt: Long,
+        localPath: String? = null
+    ) = MediaItem(
         key = "content://media/external/images/media/$id",
         displayName = name,
         sizeBytes = size,
         modifiedAt = modifiedAt,
-        mimeType = "image/jpeg"
+        mimeType = "image/jpeg",
+        localPath = localPath
     )
 
     private class FixedAlbums(private vararg val albums: MediaAlbum) : MediaAlbumSource {
