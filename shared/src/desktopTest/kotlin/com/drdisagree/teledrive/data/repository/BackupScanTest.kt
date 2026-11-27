@@ -190,6 +190,27 @@ class BackupScanTest {
     }
 
     @Test
+    fun `a second file with the same content is excluded instead of uploaded`() = runBlocking {
+        val original = File(media, "IMG_1.jpg").apply { writeText("same bytes") }
+        val copy = File(media, "IMG_1 copy.jpg").apply { writeText("same bytes") }
+
+        val firstSession = backups(exclude = null).startBackup(BackupTrigger.MANUAL)
+        val firstId = (firstSession as AppResult.Success).value!!
+        assertEquals(2, database.backupDao().sessionById(firstId)!!.totalFiles)
+
+        val originalRow = database.fileDao().byLocalPath(original.absolutePath, TEST_CHAT)!!
+        markBackedUp(originalRow.id, original)
+        database.fileDao().setContentHash(originalRow.id, Hashing.sha256(original)!!)
+        database.fileDao().byLocalPath(copy.absolutePath, TEST_CHAT)?.let { copyRow ->
+            database.fileDao().deleteByIds(listOf(copyRow.id))
+        }
+
+        val second = backups(exclude = null).startBackup(BackupTrigger.MANUAL)
+        assertEquals(AppResult.Success(null), second)
+        assertNull(database.fileDao().byLocalPath(copy.absolutePath, TEST_CHAT))
+    }
+
+    @Test
     fun `a photo covered by an album is not planned twice`() = runBlocking {
         val dcim = File(root, "DCIM/Camera").apply { mkdirs() }
         val photo = File(dcim, "IMG_1.jpg").apply { writeText("abc") }

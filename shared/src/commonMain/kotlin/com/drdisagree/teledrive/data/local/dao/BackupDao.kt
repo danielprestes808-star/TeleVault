@@ -46,6 +46,10 @@ interface BackupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertRecord(record: BackupRecordEntity)
 
+    /** One read for a whole scan, so a folder with a thousand files is not a thousand queries. */
+    @Query("SELECT * FROM backup_records WHERE chatId IS :chatId")
+    suspend fun recordsFor(chatId: Long?): List<BackupRecordEntity>
+
     @Query("SELECT * FROM backup_records WHERE sourcePath = :sourcePath AND chatId IS :chatId")
     suspend fun recordByPath(sourcePath: String, chatId: Long?): BackupRecordEntity?
 

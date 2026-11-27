@@ -164,8 +164,12 @@ class BackupRepositoryImpl(
         var skipped = 0
         val reasons = mutableMapOf<BackupDecision, Int>()
         val planned = mutableListOf<PlannedUpload>()
+        val records = runCatching { backupDao.recordsFor(activeChatId) }
+            .getOrDefault(emptyList())
+            .associateBy { it.sourcePath }
         for (candidate in candidates) {
-            if (backupDao.recordByPath(candidate.absolutePath, activeChatId) == null &&
+            val existing = records[candidate.absolutePath]
+            if (existing == null &&
                 (adoptLinkedUpload(candidate, activeChatId) ||
                         reviveTrashedUpload(candidate, activeChatId) ||
                         adoptUploadedCopy(candidate, activeChatId))
@@ -173,7 +177,23 @@ class BackupRepositoryImpl(
                 skipped++
                 continue
             }
-            val record = backupDao.recordByPath(candidate.absolutePath, activeChatId)
+            // Already scanned and unchanged: the hash proves the content, so there is nothing to
+            // decide and no reason to hash the file again.
+            if (existing != null && existing.contentHash != null &&
+                existing.sizeBytes == candidate.length() &&
+                existing.modifiedAt == candidate.lastModified()
+            ) {
+                skipped++
+                reasons[BackupDecision.SKIP_UNCHANGED] = (reasons[BackupDecision.SKIP_UNCHANGED] ?: 0) + 1
+                continue
+            }
+            // A record without a hash was queued before the content was confirmed, so the duplicate
+            // check still applies to it.
+            if (existing?.contentHash == null && adoptDuplicateContent(candidate, activeChatId)) {
+                skipped++
+                continue
+            }
+            val record = records[candidate.absolutePath]
             val mime = MimeTypes.fromFileName(candidate.name)
             val decision = decideBackupAction(
                 candidate = ExclusionCandidate(
@@ -411,6 +431,32 @@ class BackupRepositoryImpl(
         fileDao.setLocalPath(match.id, candidate.absolutePath)
         recordBackedUp(candidate, match.id, localHash, chatId)
         SafeLog.d(TAG, "Linked an existing upload to its local copy")
+        return true
+    }
+
+    /**
+     * Same bytes as something already in this drive, under another name: the copy is excluded
+     * instead of uploaded again. The record carries the hash, so every later scan skips it too.
+     */
+    private suspend fun adoptDuplicateContent(candidate: File, chatId: Long?): Boolean {
+        val matches = fileDao.liveMatchesBySize(candidate.length(), chatId)
+        if (matches.isEmpty()) return false
+
+        val localHash = Hashing.sha256(candidate)
+        val match = matches.firstOrNull { it.contentHash == localHash } ?: return false
+        backupDao.upsertRecord(
+            BackupRecordEntity(
+                id = UUID.randomUUID().toString(),
+                sourcePath = candidate.absolutePath,
+                fileId = match.id,
+                sizeBytes = candidate.length(),
+                modifiedAt = candidate.lastModified(),
+                contentHash = localHash,
+                backedUpAt = System.currentTimeMillis(),
+                chatId = chatId
+            )
+        )
+        SafeLog.d(TAG, "Excluded ${candidate.name}: same content as ${match.name}")
         return true
     }
 
