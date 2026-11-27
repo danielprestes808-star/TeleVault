@@ -73,6 +73,10 @@ import com.drdisagree.teledrive.resources.settings_app_lock
 import com.drdisagree.teledrive.resources.settings_album_items
 import com.drdisagree.teledrive.resources.settings_gallery_albums_subtitle
 import com.drdisagree.teledrive.resources.settings_gallery_albums_title
+import com.drdisagree.teledrive.resources.settings_reset_action
+import com.drdisagree.teledrive.resources.settings_reset_drives
+import com.drdisagree.teledrive.resources.settings_reset_drives_message
+import com.drdisagree.teledrive.resources.settings_reset_drives_subtitle
 import com.drdisagree.teledrive.resources.settings_archived_shortcut
 import com.drdisagree.teledrive.resources.settings_auto_clear_trash
 import com.drdisagree.teledrive.resources.settings_auto_lock
@@ -1242,6 +1246,31 @@ private fun AdvancedSection(
                 )
             }
         }
+    }
+
+    var confirmReset by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(16.dp))
+    SettingsGroup {
+        add {
+            SettingsClickRow(
+                title = stringResource(Res.string.settings_reset_drives),
+                subtitle = stringResource(Res.string.settings_reset_drives_subtitle),
+                onClick = { confirmReset = true }
+            )
+        }
+    }
+    if (confirmReset) {
+        ConfirmDialog(
+            title = stringResource(Res.string.settings_reset_drives),
+            message = stringResource(Res.string.settings_reset_drives_message),
+            confirmLabel = stringResource(Res.string.settings_reset_action),
+            destructive = true,
+            onConfirm = {
+                confirmReset = false
+                viewModel.resetDrivesAndBackups()
+            },
+            onDismiss = { confirmReset = false }
+        )
     }
 }
 

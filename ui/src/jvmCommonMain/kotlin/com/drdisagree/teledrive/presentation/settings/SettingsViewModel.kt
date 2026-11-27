@@ -33,6 +33,8 @@ import com.drdisagree.teledrive.resources.files_removed_local_copies
 import com.drdisagree.teledrive.resources.message_backing_up_new_folder
 import com.drdisagree.teledrive.resources.message_cache_cleared
 import com.drdisagree.teledrive.resources.message_key_backup_saved
+import com.drdisagree.teledrive.resources.settings_reset_done
+import com.drdisagree.teledrive.resources.settings_reset_failed
 import com.drdisagree.teledrive.resources.message_key_restored
 import com.drdisagree.teledrive.resources.message_rebuild_done
 import com.drdisagree.teledrive.resources.message_thumbnails_cleared
@@ -110,6 +112,18 @@ class SettingsViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
+    // Declared before init, which reads it: property initialisers run in declaration order.
+    private val albumState = MutableStateFlow<List<MediaAlbum>>(emptyList())
+
+    val galleryAlbums: StateFlow<List<MediaAlbum>> = albumState.asStateFlow()
+
+    fun refreshGalleryAlbums() {
+        viewModelScope.launch {
+            albumState.value = runCatching { backupRepository.galleryAlbums() }
+                .getOrDefault(emptyList())
+        }
+    }
+
     init {
         viewModelScope.launch {
             cacheRepository.refreshStats()
@@ -179,14 +193,6 @@ class SettingsViewModel(
         editBackupFolders { it + path }
     }
 
-    /** Albums come from the device gallery, so the list is read instead of picked. */
-    private val albumState = MutableStateFlow<List<MediaAlbum>>(emptyList())
-    val galleryAlbums: StateFlow<List<MediaAlbum>> = albumState.asStateFlow()
-
-    fun refreshGalleryAlbums() {
-        viewModelScope.launch { albumState.value = backupRepository.galleryAlbums() }
-    }
-
     fun removeBackupFolder(path: String) {
         editBackupFolders { it - path }
     }
@@ -206,6 +212,21 @@ class SettingsViewModel(
 
     fun notify(message: UiText) {
         _messages.tryEmit(message)
+    }
+
+    /** Drops the local index, drives and backup history so setup can start over. */
+    fun resetDrivesAndBackups() {
+        viewModelScope.launch {
+            runCatching { localDataWiper.wipe() }
+                .onFailure { notify(UiText.Resource(Res.string.settings_reset_failed)) }
+            runCatching {
+                settingsRepository.update {
+                    it.copy(storageChatId = null, backupFolders = emptySet())
+                }
+            }
+            refreshGalleryAlbums()
+            notify(UiText.Resource(Res.string.settings_reset_done))
+        }
     }
 
     /**

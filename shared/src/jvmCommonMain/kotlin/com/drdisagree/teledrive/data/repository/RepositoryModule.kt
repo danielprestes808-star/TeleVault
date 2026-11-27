@@ -1,7 +1,5 @@
 package com.drdisagree.teledrive.data.repository
 
-import com.drdisagree.teledrive.core.media.MediaAlbumSource
-import com.drdisagree.teledrive.core.media.NoMediaAlbums
 import com.drdisagree.teledrive.core.telegram.TelegramSession
 import com.drdisagree.teledrive.data.remote.telegram.ManifestCodec
 import com.drdisagree.teledrive.domain.repository.BackupRepository
@@ -35,7 +33,6 @@ val repositoryModule = module {
     singleOf(::TrashRepositoryImpl) bind TrashRepository::class
     singleOf(::TransferRepositoryImpl) bind TransferRepository::class
     singleOf(::BackupRepositoryImpl) bind BackupRepository::class
-    single { NoMediaAlbums } bind MediaAlbumSource::class
     singleOf(::ExclusionRepositoryImpl) bind ExclusionRepository::class
     singleOf(::TelegramAuthRepositoryImpl) bind TelegramAuthRepository::class
     singleOf(::TelegramSession)

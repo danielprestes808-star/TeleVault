@@ -664,6 +664,12 @@
     <string name="settings_backup_folders_title">Pastas de backup</string>
     <string name="settings_gallery_albums_title">Álbuns da galeria</string>
     <string name="settings_gallery_albums_subtitle">Encontrados neste aparelho. Cada álbum vira uma pasta e um tópico, sem você escolher nada.</string>
+    <string name="settings_reset_drives">Redefinir canais e backups</string>
+    <string name="settings_reset_drives_subtitle">Apaga o índice local, os canais e o histórico de backup para começar do zero</string>
+    <string name="settings_reset_drives_message">O índice local, a lista de canais e o histórico de backup são removidos. Nada é apagado do Telegram e a sessão continua logada. O próximo backup envia tudo de novo.</string>
+    <string name="settings_reset_action">Redefinir</string>
+    <string name="settings_reset_done">Canais e backups redefinidos</string>
+    <string name="settings_reset_failed">Não foi possível redefinir os dados locais</string>
     <string name="settings_backup_interval">Intervalo de backup</string>
     <string name="settings_folder_unreadable">Essa pasta não pode ser lida diretamente</string>
     <string name="settings_no_folders_selected">Nenhuma pasta selecionada, portanto o backup de pastas não fará nada. Os envios manuais pela tela Arquivos não são afetados.</string>
