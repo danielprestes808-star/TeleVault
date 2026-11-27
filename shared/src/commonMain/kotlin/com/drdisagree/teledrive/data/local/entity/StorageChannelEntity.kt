@@ -9,6 +9,8 @@ data class StorageChannelEntity(
     @PrimaryKey val chatId: Long,
     val title: String,
     val backupFolders: String = "",
+    /** JSON of album name -> policy; empty keeps every album on. */
+    val albumSettings: String = "",
     val photoPath: String? = null,
     /** Set once the starting exclusions were added, so removals stay removed. */
     val defaultsSeeded: Boolean = false,

@@ -10,6 +10,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.album_not_in_folder
+import com.drdisagree.teledrive.presentation.albums.AlbumsScreen
 import com.drdisagree.teledrive.presentation.channels.ChannelsScreen
 import com.drdisagree.teledrive.presentation.collection.CollectionScreen
 import com.drdisagree.teledrive.presentation.files.FilesScreen
@@ -146,6 +147,11 @@ fun AppNavHost(
                 )
             }
         }
+        composable<Route.Albums> {
+            UnderBottomBar {
+                AlbumsScreen(onBack = { navController.popBackStackOnce() })
+            }
+        }
         composable<Route.Preview>(
             enterTransition = { NavigationTransitions.previewEnter() },
             exitTransition = { NavigationTransitions.fadeThroughExit() },
@@ -211,6 +217,7 @@ fun AppNavHost(
             SettingsSectionScreen(
                 section = section,
                 onOpenChannels = { navController.navigateOnce(Route.Channels) },
+                onOpenAlbums = { navController.navigateOnce(Route.Albums) },
                 onBack = { navController.popBackStackOnce() },
                 onOpenExclusions = { navController.navigateOnce(Route.Exclusions) },
                 onOpenProxy = { navController.navigateOnce(Route.Proxy) },

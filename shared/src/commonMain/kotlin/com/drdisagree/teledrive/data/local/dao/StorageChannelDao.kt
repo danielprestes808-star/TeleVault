@@ -25,6 +25,9 @@ interface StorageChannelDao {
     @Query("UPDATE storage_channels SET title = :title WHERE chatId = :chatId")
     suspend fun setTitle(chatId: Long, title: String)
 
+    @Query("UPDATE storage_channels SET albumSettings = :settings WHERE chatId = :chatId")
+    suspend fun setAlbumSettings(chatId: Long, settings: String)
+
     @Query("UPDATE storage_channels SET backupFolders = :folders WHERE chatId = :chatId")
     suspend fun setBackupFolders(chatId: Long, folders: String)
 

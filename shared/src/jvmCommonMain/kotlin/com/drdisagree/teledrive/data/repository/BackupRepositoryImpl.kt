@@ -37,6 +37,9 @@ import com.drdisagree.teledrive.domain.repository.SettingsRepository
 import com.drdisagree.teledrive.domain.usecase.DecideBackupActionUseCase
 import com.drdisagree.teledrive.domain.usecase.ExclusionCandidate
 import com.drdisagree.teledrive.domain.usecase.ExistingBackupRecord
+import com.drdisagree.teledrive.core.network.NetworkMonitor
+import com.drdisagree.teledrive.core.network.NetworkStatus
+import com.drdisagree.teledrive.domain.model.AlbumPolicy
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +65,7 @@ class BackupRepositoryImpl(
     private val channelRepository: ChannelRepository,
     private val storagePaths: AppStoragePaths,
     private val albumSource: MediaAlbumSource,
+    private val networkMonitor: NetworkMonitor,
     private val dispatchers: DispatcherProvider
 ) : BackupRepository {
 
@@ -109,6 +113,8 @@ class BackupRepositoryImpl(
         val skipHidden = exclusions.any { it.type == ExclusionType.HIDDEN }
         val candidates = mutableListOf<File>()
         var unreadable = 0
+        var skippedByPolicy = 0
+        var deferredByPolicy = 0
         for (folderPath in selectedFolders) {
             val root = File(folderPath)
             if (!root.exists()) continue
@@ -127,6 +133,12 @@ class BackupRepositoryImpl(
                 .forEach { candidates.add(it) }
         }
 
+        if (skippedByPolicy > 0 || deferredByPolicy > 0) {
+            SafeLog.d(
+                TAG,
+                "Album policy: $skippedByPolicy off, $deferredByPolicy waiting for Wi-Fi"
+            )
+        }
         if (candidates.isEmpty() && (unreadable > 0 || storageUnreadable())) {
             return AppResult.Failure(AppError.BackupFoldersUnreadable)
         }
@@ -176,7 +188,23 @@ class BackupRepositoryImpl(
 
         if (albums.isNotEmpty()) {
             var topicProbeExhausted = false
+            val policies = if (activeChatId != null) {
+                runCatching { channelRepository.albumPolicies(activeChatId) }
+                    .getOrDefault(emptyMap())
+            } else {
+                emptyMap()
+            }
+            val onMetered = networkMonitor.currentStatus() == NetworkStatus.METERED
             for (album in albums) {
+                val policy = policies[album.name] ?: AlbumPolicy()
+                if (!policy.enabled) {
+                    skippedByPolicy++
+                    continue
+                }
+                if (policy.wifiOnly && onMetered) {
+                    deferredByPolicy++
+                    continue
+                }
                 val folderId = folderPathResolver.resolveOrCreate(
                     album.name, chatId = activeChatId
                 )

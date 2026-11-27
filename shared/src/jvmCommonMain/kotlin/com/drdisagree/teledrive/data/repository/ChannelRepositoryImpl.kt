@@ -8,6 +8,7 @@ import com.drdisagree.teledrive.core.telegram.TelegramClient
 import com.drdisagree.teledrive.core.telegram.TelegramException
 import com.drdisagree.teledrive.data.local.dao.StorageChannelDao
 import com.drdisagree.teledrive.data.local.entity.StorageChannelEntity
+import com.drdisagree.teledrive.domain.model.AlbumPolicy
 import com.drdisagree.teledrive.domain.model.DriveChannel
 import com.drdisagree.teledrive.domain.repository.ChannelRepository
 import com.drdisagree.teledrive.domain.repository.ExclusionRepository
@@ -222,6 +223,18 @@ class ChannelRepositoryImpl(
 
     override suspend fun setBackupFolders(chatId: Long, folders: Set<String>) {
         channelDao.setBackupFolders(chatId, folders.joinToString(FOLDER_SEPARATOR))
+    }
+
+    override suspend fun albumPolicies(chatId: Long): Map<String, AlbumPolicy> {
+        val row = channelDao.byId(chatId) ?: return emptyMap()
+        return AlbumPolicyCodec.decode(row.albumSettings)
+    }
+
+    override suspend fun setAlbumPolicy(chatId: Long, album: String, policy: AlbumPolicy) {
+        val row = channelDao.byId(chatId) ?: return
+        val updated = AlbumPolicyCodec.decode(row.albumSettings).toMutableMap()
+        if (policy == AlbumPolicy()) updated.remove(album) else updated[album] = policy
+        channelDao.setAlbumSettings(chatId, AlbumPolicyCodec.encode(updated))
     }
 
     override suspend fun supportsTopics(chatId: Long): Boolean =

@@ -1,6 +1,7 @@
 package com.drdisagree.teledrive.domain.repository
 
 import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.domain.model.AlbumPolicy
 import com.drdisagree.teledrive.domain.model.DriveChannel
 import kotlinx.coroutines.flow.Flow
 
@@ -27,6 +28,11 @@ interface ChannelRepository {
     suspend fun deleteRemotely(chatId: Long): AppResult<Unit>
 
     suspend fun backupFolders(chatId: Long): Set<String>
+
+    /** Per-album backup policy of a drive; a missing album means "back up on any network". */
+    suspend fun albumPolicies(chatId: Long): Map<String, AlbumPolicy>
+
+    suspend fun setAlbumPolicy(chatId: Long, album: String, policy: AlbumPolicy)
 
     /** Creates the missing topics of root folders and returns how many were linked. */
     suspend fun repairTopics(chatId: Long): AppResult<Int>

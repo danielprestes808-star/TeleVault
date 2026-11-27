@@ -72,6 +72,7 @@ import com.drdisagree.teledrive.resources.settings_add_another_folder
 import com.drdisagree.teledrive.resources.settings_app_lock
 import com.drdisagree.teledrive.resources.settings_album_items
 import com.drdisagree.teledrive.resources.settings_gallery_albums_subtitle
+import com.drdisagree.teledrive.resources.albums_title
 import com.drdisagree.teledrive.resources.settings_gallery_albums_title
 import com.drdisagree.teledrive.resources.settings_reset_action
 import com.drdisagree.teledrive.resources.settings_reset_drives
@@ -209,6 +210,7 @@ import com.drdisagree.teledrive.resources.settings_block_screenshots_app_lock
 fun SettingsSectionScreen(
     section: SettingsSectionType,
     onOpenChannels: () -> Unit,
+    onOpenAlbums: () -> Unit,
     onBack: () -> Unit,
     onOpenExclusions: () -> Unit,
     onOpenProxy: () -> Unit,
@@ -280,7 +282,8 @@ fun SettingsSectionScreen(
                 SettingsSectionType.BACKUP -> BackupSection(
                     state = state,
                     viewModel = viewModel,
-                    onOpenExclusions = onOpenExclusions
+                    onOpenExclusions = onOpenExclusions,
+                    onOpenAlbums = onOpenAlbums
                 )
 
                 SettingsSectionType.STORAGE -> StorageSection(
@@ -407,7 +410,8 @@ private fun AccountSection(
 private fun BackupSection(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
-    onOpenExclusions: () -> Unit
+    onOpenExclusions: () -> Unit,
+    onOpenAlbums: () -> Unit
 ) {
     val prefs = state.preferences
     var folderToRemove by remember { mutableStateOf<String?>(null) }
@@ -520,6 +524,13 @@ private fun BackupSection(
                 title = stringResource(Res.string.settings_skip_files_larger_than),
                 subtitle = sizeLimitLabel(prefs.backupMaxFileSizeMb),
                 onClick = { showSizeLimitDialog = true }
+            )
+        }
+        add {
+            SettingsClickRow(
+                title = stringResource(Res.string.albums_title),
+                subtitle = stringResource(Res.string.settings_gallery_albums_title),
+                onClick = onOpenAlbums
             )
         }
         add {

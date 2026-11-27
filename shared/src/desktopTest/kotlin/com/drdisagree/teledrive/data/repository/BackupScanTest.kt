@@ -7,6 +7,9 @@ import com.drdisagree.teledrive.core.files.Hashing
 import com.drdisagree.teledrive.core.files.StorageInspector
 import com.drdisagree.teledrive.core.media.MediaAlbum
 import com.drdisagree.teledrive.core.media.MediaAlbumSource
+import com.drdisagree.teledrive.core.network.NetworkMonitor
+import com.drdisagree.teledrive.core.network.NetworkStatus
+import kotlinx.coroutines.flow.flowOf
 import com.drdisagree.teledrive.core.media.MediaInfo
 import com.drdisagree.teledrive.core.media.MediaItem
 import com.drdisagree.teledrive.core.media.NoMediaAlbums
@@ -339,6 +342,11 @@ class BackupScanTest {
         },
         storagePaths = paths,
         albumSource = albums,
+        networkMonitor = object : NetworkMonitor {
+            override val status = flowOf(NetworkStatus.UNMETERED)
+
+            override fun currentStatus() = NetworkStatus.UNMETERED
+        },
         dispatchers = object : DispatcherProvider {
             override val main = Dispatchers.Unconfined
             override val io = Dispatchers.IO
