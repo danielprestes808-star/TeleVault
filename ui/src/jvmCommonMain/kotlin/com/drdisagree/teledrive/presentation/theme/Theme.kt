@@ -10,10 +10,14 @@ import androidx.compose.runtime.Composable
 fun TeleDriveTheme(
     darkTheme: Boolean = systemDarkTheme(),
     dynamicColor: Boolean = true,
+    driveColors: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = platformColorScheme(darkTheme, dynamicColor)
-        ?: if (darkTheme) BlueDarkColorScheme else BlueLightColorScheme
+    val colorScheme = when {
+        driveColors -> if (darkTheme) DriveDarkColorScheme else DriveLightColorScheme
+        else -> platformColorScheme(darkTheme, dynamicColor)
+            ?: if (darkTheme) BlueDarkColorScheme else BlueLightColorScheme
+    }
 
     PlatformThemeSideEffects(darkTheme)
 

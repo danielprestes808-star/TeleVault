@@ -72,6 +72,7 @@ class AppViewModel(
             theme = prefs.theme,
             language = prefs.language,
             dynamicColor = prefs.dynamicColor,
+            driveColors = prefs.driveColors,
             compactLayout = prefs.layoutDensity == LayoutDensity.COMPACT,
             locked = locked
         )

@@ -166,7 +166,11 @@ fun TeleDriveApp(
         true
     }
 
-    TeleDriveTheme(darkTheme = darkTheme, dynamicColor = state.dynamicColor) {
+    TeleDriveTheme(
+        darkTheme = darkTheme,
+        dynamicColor = state.dynamicColor,
+        driveColors = state.driveColors
+    ) {
         CompositionLocalProvider(
             (LocalLocaleList as ProvidableCompositionLocal<LocaleList>) provides targetLocaleList,
             LocalCompactLayout provides state.compactLayout

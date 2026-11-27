@@ -77,3 +77,58 @@ val BlueDarkColorScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF282A2F),
     surfaceContainerHighest = Color(0xFF33353A)
 )
+
+/** Google Drive's palette: blue primary, neutral surfaces, white cards. */
+val DriveLightColorScheme = lightColorScheme(
+    primary = Color(0xFF1A73E8),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFD3E3FD),
+    onPrimaryContainer = Color(0xFF001D36),
+    secondary = Color(0xFF444746),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE3E3E3),
+    onSecondaryContainer = Color(0xFF1B1B1B),
+    tertiary = Color(0xFF00639B),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFC9E6FF),
+    onTertiaryContainer = Color(0xFF001D33),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
+    background = Color(0xFFF8FAFD),
+    onBackground = Color(0xFF1F1F1F),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF1F1F1F),
+    surfaceVariant = Color(0xFFE1E3E1),
+    onSurfaceVariant = Color(0xFF444746),
+    outline = Color(0xFF747775),
+    outlineVariant = Color(0xFFC4C7C5)
+)
+
+val DriveDarkColorScheme = darkColorScheme(
+    primary = Color(0xFFA8C7FA),
+    onPrimary = Color(0xFF062E6F),
+    primaryContainer = Color(0xFF0842A0),
+    onPrimaryContainer = Color(0xFFD3E3FD),
+    secondary = Color(0xFFC4C7C5),
+    onSecondary = Color(0xFF2F3033),
+    secondaryContainer = Color(0xFF444746),
+    onSecondaryContainer = Color(0xFFE3E3E3),
+    tertiary = Color(0xFF7FCFFF),
+    onTertiary = Color(0xFF003353),
+    tertiaryContainer = Color(0xFF004A77),
+    onTertiaryContainer = Color(0xFFC9E6FF),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410),
+    errorContainer = Color(0xFF8C1D18),
+    onErrorContainer = Color(0xFFF9DEDC),
+    background = Color(0xFF131314),
+    onBackground = Color(0xFFE3E3E3),
+    surface = Color(0xFF1E1F20),
+    onSurface = Color(0xFFE3E3E3),
+    surfaceVariant = Color(0xFF444746),
+    onSurfaceVariant = Color(0xFFC4C7C5),
+    outline = Color(0xFF8E918F),
+    outlineVariant = Color(0xFF444746)
+)

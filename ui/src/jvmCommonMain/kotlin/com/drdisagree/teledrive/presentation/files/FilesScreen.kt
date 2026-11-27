@@ -779,7 +779,9 @@ fun FilesScreen(
                             EmptyState(
                                 icon = Icons.Outlined.FolderOff,
                                 title = stringResource(Res.string.files_nothing_here_yet),
-                                description = stringResource(Res.string.files_back_import_appear)
+                                description = stringResource(Res.string.files_back_import_appear),
+                                actionLabel = stringResource(Res.string.files_add_files),
+                                onAction = onPickUploads
                             )
                         } else {
                             FilesContent(

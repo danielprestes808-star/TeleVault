@@ -99,6 +99,8 @@ import com.drdisagree.teledrive.resources.settings_clear_thumbnails_title
 import com.drdisagree.teledrive.resources.settings_compact_layout
 import com.drdisagree.teledrive.resources.settings_confirm_removing_lock
 import com.drdisagree.teledrive.resources.settings_debug_logging
+import com.drdisagree.teledrive.resources.settings_drive_colors
+import com.drdisagree.teledrive.resources.settings_drive_colors_subtitle
 import com.drdisagree.teledrive.resources.settings_dynamic_color
 import com.drdisagree.teledrive.resources.settings_encrypt_thumbnails
 import com.drdisagree.teledrive.resources.settings_encrypt_uploads
@@ -1040,8 +1042,18 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
             SettingsSwitchRow(
                 title = stringResource(Res.string.settings_dynamic_color),
                 subtitle = stringResource(Res.string.settings_use_wallpaper_colors_available),
-                checked = prefs.dynamicColor,
-                onChange = { value -> viewModel.update { it.copy(dynamicColor = value) } }
+                checked = prefs.dynamicColor && !prefs.driveColors,
+                onChange = { value ->
+                    viewModel.update { it.copy(dynamicColor = value, driveColors = false) }
+                }
+            )
+        }
+        add {
+            SettingsSwitchRow(
+                title = stringResource(Res.string.settings_drive_colors),
+                subtitle = stringResource(Res.string.settings_drive_colors_subtitle),
+                checked = prefs.driveColors,
+                onChange = { value -> viewModel.update { it.copy(driveColors = value) } }
             )
         }
         add {

@@ -28,6 +28,9 @@ data class UserPreferences(
     val theme: AppTheme = AppTheme.SYSTEM,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val dynamicColor: Boolean = true,
+
+    /** Uses Google Drive's blue palette instead of the wallpaper colours. */
+    val driveColors: Boolean = false,
     val viewMode: ViewMode = ViewMode.GRID,
     val gridSize: Int = 3,
     val galleryViewMode: ViewMode = ViewMode.GRID,
