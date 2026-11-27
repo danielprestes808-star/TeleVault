@@ -7,6 +7,7 @@ import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
 import com.drdisagree.teledrive.core.files.AppStoragePaths
 import com.drdisagree.teledrive.core.files.Hashing
 import com.drdisagree.teledrive.core.files.MimeTypes
+import com.drdisagree.teledrive.core.media.MediaAlbum
 import com.drdisagree.teledrive.core.media.MediaAlbumSource
 import com.drdisagree.teledrive.core.media.MediaItem
 import com.drdisagree.teledrive.core.media.MediaMetadataExtractor
@@ -86,7 +87,11 @@ class BackupRepositoryImpl(
         } else {
             emptySet()
         }
-        if (folders.isEmpty()) {
+        // The gallery is read straight from the device, so albums need no folder selection.
+        val albums = runCatching { albumSource.albums() }
+            .onFailure { SafeLog.w(TAG, "Could not read gallery albums", it) }
+            .getOrDefault(emptyList())
+        if (folders.isEmpty() && albums.isEmpty()) {
             return AppResult.Failure(
                 AppError.UnsupportedOperation(
                     "No backup folders selected. Pick folders in Settings, " +
@@ -162,10 +167,7 @@ class BackupRepositoryImpl(
             }
         }
 
-        if (isGalleryBackup(folders)) {
-            val albums = runCatching { albumSource.albums() }
-                .onFailure { SafeLog.w(TAG, "Could not read gallery albums", it) }
-                .getOrDefault(emptyList())
+        if (albums.isNotEmpty()) {
             var topicProbeExhausted = false
             for (album in albums) {
                 val folderId = folderPathResolver.resolveOrCreate(
@@ -312,22 +314,6 @@ class BackupRepositoryImpl(
         )
         fileDao.upsert(entity)
         return entity.id
-    }
-
-    /**
-     * Album backup only applies once a gallery folder is selected, so a drive watching Documents
-     * alone does not pull in the whole camera roll.
-     */
-    private fun isGalleryBackup(folders: Set<String>): Boolean {
-        val root = storagePaths.externalStorageRoot?.absolutePath
-            ?.trimEnd('/', '\\')
-            ?.replace('\\', '/')
-            ?: return false
-        val galleryRoots = GALLERY_ROOTS.map { "$root/$it" }
-        return folders.any { folder ->
-            val path = folder.trimEnd('/', '\\').replace('\\', '/')
-            galleryRoots.any { gallery -> path == gallery || path.startsWith("$gallery/") }
-        }
     }
 
     /**
@@ -541,6 +527,12 @@ class BackupRepositoryImpl(
         backupDao.activeSession()?.let { backupSessionTracker.refresh(it.id) }
     }
 
+    override suspend fun galleryAlbums(): List<MediaAlbum> =
+        runCatching { albumSource.albums() }
+            .onFailure { SafeLog.w(TAG, "Could not read gallery albums", it) }
+            .getOrDefault(emptyList())
+            .sortedBy { it.name.lowercase() }
+
     private suspend fun setTransfers(sessionId: String, from: TransferState, to: TransferState) {
         for (transfer in transferDao.bySession(sessionId)) {
             if (transfer.state == from) {
@@ -571,8 +563,5 @@ class BackupRepositoryImpl(
         private const val TAG = "BackupRepository"
         private const val ENQUEUE_BATCH = 500
         private const val VOLUME_MOUNT_ROOT = "/storage/"
-
-        /** Folders the gallery indexes, so selecting one means the user wants albums too. */
-        private val GALLERY_ROOTS = listOf("DCIM", "Pictures", "Movies")
     }
 }

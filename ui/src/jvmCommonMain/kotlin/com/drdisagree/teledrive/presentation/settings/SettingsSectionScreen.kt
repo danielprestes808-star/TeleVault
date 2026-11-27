@@ -70,6 +70,9 @@ import com.drdisagree.teledrive.resources.lock_timeout_labels
 import com.drdisagree.teledrive.resources.rebuild_indexed_files
 import com.drdisagree.teledrive.resources.settings_add_another_folder
 import com.drdisagree.teledrive.resources.settings_app_lock
+import com.drdisagree.teledrive.resources.settings_album_items
+import com.drdisagree.teledrive.resources.settings_gallery_albums_subtitle
+import com.drdisagree.teledrive.resources.settings_gallery_albums_title
 import com.drdisagree.teledrive.resources.settings_archived_shortcut
 import com.drdisagree.teledrive.resources.settings_auto_clear_trash
 import com.drdisagree.teledrive.resources.settings_auto_lock
@@ -524,8 +527,9 @@ private fun BackupSection(
     SettingsSectionTitle(stringResource(Res.string.settings_backup_folders_title))
 
     val backupFolders by viewModel.backupFolders.collectAsStateWithLifecycle()
+    val galleryAlbums by viewModel.galleryAlbums.collectAsStateWithLifecycle()
 
-    if (prefs.autoBackupEnabled && backupFolders.isEmpty()) {
+    if (prefs.autoBackupEnabled && backupFolders.isEmpty() && galleryAlbums.isEmpty()) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.errorContainer,
@@ -578,6 +582,32 @@ private fun BackupSection(
                 subtitle = stringResource(Res.string.settings_choose_folder_device),
                 onClick = { onPickBackupFolder() }
             )
+        }
+    }
+
+    if (galleryAlbums.isNotEmpty()) {
+        Spacer(Modifier.height(16.dp))
+        SettingsSectionTitle(stringResource(Res.string.settings_gallery_albums_title))
+        Text(
+            text = stringResource(Res.string.settings_gallery_albums_subtitle),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+        )
+        SettingsGroup {
+            galleryAlbums.forEach { album ->
+                add {
+                    SettingsClickRow(
+                        title = album.name,
+                        subtitle = pluralStringResource(
+                            Res.plurals.settings_album_items,
+                            album.items.size,
+                            album.items.size
+                        ),
+                        onClick = { }
+                    )
+                }
+            }
         }
     }
 }

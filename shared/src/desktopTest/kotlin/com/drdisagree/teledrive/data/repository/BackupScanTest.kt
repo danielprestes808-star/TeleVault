@@ -185,6 +185,21 @@ class BackupScanTest {
             ?.takeIf { it.messageId == null })
     }
 
+    @Test
+    fun `a gallery album is backed up without any folder selected`() = runBlocking {
+        val camera = MediaAlbum("Camera", listOf(galleryItem("9", "IMG_9.jpg", 3, 1_000)))
+
+        val result = backups(
+            exclude = null,
+            albums = FixedAlbums(camera),
+            selectedFolders = emptySet()
+        ).startBackup(BackupTrigger.MANUAL)
+
+        assertTrue(result is AppResult.Success && result.value != null)
+        val folder = database.folderDao().allFolders(TEST_CHAT).firstOrNull { it.name == "Camera" }
+        assertEquals(folder?.id, database.fileDao().byLocalPath(camera.items[0].key, TEST_CHAT)!!.folderId)
+    }
+
     private suspend fun markAlbumBackedUp(fileId: String, item: MediaItem) {
         database.backupDao().activeSession()?.let {
             database.backupDao().setSessionStatus(it.id, BackupSessionStatus.COMPLETED, 1)

@@ -1,6 +1,7 @@
 package com.drdisagree.teledrive.domain.repository
 
 import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.core.media.MediaAlbum
 import com.drdisagree.teledrive.domain.model.BackupSession
 import com.drdisagree.teledrive.domain.model.BackupTrigger
 import kotlinx.coroutines.flow.Flow
@@ -24,4 +25,7 @@ interface BackupRepository {
 
     /** Called at startup so a session whose transfers finished while the app was dead settles. */
     suspend fun refreshActiveSession()
+
+    /** Albums the device gallery reports; the drive creates one folder and topic for each. */
+    suspend fun galleryAlbums(): List<MediaAlbum>
 }

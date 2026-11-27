@@ -49,6 +49,10 @@
         <item quantity="one">%1$d encrypted file</item>
         <item quantity="other">%1$d encrypted files</item>
     </plurals>
+    <plurals name="settings_album_items">
+        <item quantity="one">%1$d item, backed up automatically</item>
+        <item quantity="other">%1$d items, backed up automatically</item>
+    </plurals>
     <string name="home_encrypted_title">Encrypted files found</string>
     <string name="home_encrypted_open_settings">Open settings</string>
     <string name="home_encrypted_later">Later</string>
@@ -657,6 +661,8 @@
     <string name="settings_automatic_backup">Automatic backup</string>
     <string name="settings_back_new_media_instantly">Back up new media instantly</string>
     <string name="settings_backup_folders_title">Backup folders</string>
+    <string name="settings_gallery_albums_title">Gallery albums</string>
+    <string name="settings_gallery_albums_subtitle">Found on this device. Each album becomes a folder and a topic, without picking anything.</string>
     <string name="settings_backup_interval">Backup interval</string>
     <string name="settings_folder_unreadable">That folder cannot be read directly</string>
     <string name="settings_no_folders_selected">No folders selected, so folder backup does nothing. Manual uploads from Files are unaffected.</string>

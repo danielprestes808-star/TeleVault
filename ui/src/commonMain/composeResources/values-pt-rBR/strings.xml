@@ -49,6 +49,10 @@
         <item quantity="one">%1$d arquivo criptografado</item>
         <item quantity="other">%1$d arquivos criptografados</item>
     </plurals>
+    <plurals name="settings_album_items">
+        <item quantity="one">%1$d item, backup automático</item>
+        <item quantity="other">%1$d itens, backup automático</item>
+    </plurals>
     <string name="home_encrypted_title">Arquivos criptografados encontrados</string>
     <string name="home_encrypted_open_settings">Abrir configurações</string>
     <string name="home_encrypted_later">Depois</string>
@@ -658,6 +662,8 @@
     <string name="settings_automatic_backup">Backup automático</string>
     <string name="settings_back_new_media_instantly">Fazer backup de novas mídias imediatamente</string>
     <string name="settings_backup_folders_title">Pastas de backup</string>
+    <string name="settings_gallery_albums_title">Álbuns da galeria</string>
+    <string name="settings_gallery_albums_subtitle">Encontrados neste aparelho. Cada álbum vira uma pasta e um tópico, sem você escolher nada.</string>
     <string name="settings_backup_interval">Intervalo de backup</string>
     <string name="settings_folder_unreadable">Essa pasta não pode ser lida diretamente</string>
     <string name="settings_no_folders_selected">Nenhuma pasta selecionada, portanto o backup de pastas não fará nada. Os envios manuais pela tela Arquivos não são afetados.</string>

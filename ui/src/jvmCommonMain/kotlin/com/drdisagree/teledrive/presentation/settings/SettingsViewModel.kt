@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.core.files.DeleteConsentRequest
 import com.drdisagree.teledrive.core.logging.DebugLogRecorder
+import com.drdisagree.teledrive.core.media.MediaAlbum
 import com.drdisagree.teledrive.core.permissions.PermissionChecker
 import com.drdisagree.teledrive.core.security.AppLockManager
 import com.drdisagree.teledrive.core.telegram.TelegramClient
@@ -117,6 +118,7 @@ class SettingsViewModel(
                 is AppResult.Failure -> Unit
             }
         }
+        refreshGalleryAlbums()
     }
 
     fun update(transform: (UserPreferences) -> UserPreferences) {
@@ -175,6 +177,14 @@ class SettingsViewModel(
 
     fun addBackupFolder(path: String) {
         editBackupFolders { it + path }
+    }
+
+    /** Albums come from the device gallery, so the list is read instead of picked. */
+    private val albumState = MutableStateFlow<List<MediaAlbum>>(emptyList())
+    val galleryAlbums: StateFlow<List<MediaAlbum>> = albumState.asStateFlow()
+
+    fun refreshGalleryAlbums() {
+        viewModelScope.launch { albumState.value = backupRepository.galleryAlbums() }
     }
 
     fun removeBackupFolder(path: String) {
