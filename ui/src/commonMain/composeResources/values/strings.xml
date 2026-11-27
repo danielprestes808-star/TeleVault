@@ -742,6 +742,13 @@
     <string name="settings_compact_layout">Compact layout</string>
     <string name="settings_dynamic_color">Dynamic color</string>
     <string name="settings_drive_colors">Drive colors</string>
+    <string name="settings_remove_duplicates">Remove duplicates</string>
+    <string name="settings_duplicates_subtitle">Find copies uploaded more than once</string>
+    <string name="settings_duplicates_scanning">Looking for duplicates…</string>
+    <string name="settings_duplicates_none">No duplicates found.</string>
+    <string name="settings_duplicates_found">%1$d extra copies, %2$s</string>
+    <string name="settings_duplicates_remove_action">Remove copies</string>
+    <string name="settings_duplicates_removed">%1$d copies removed</string>
     <string name="albums_title">Albums</string>
     <string name="albums_subtitle">Every album becomes a folder and a topic. Turn one off to keep it out of the backup, or limit it to Wi-Fi.</string>
     <string name="albums_item_count">%1$d items</string>

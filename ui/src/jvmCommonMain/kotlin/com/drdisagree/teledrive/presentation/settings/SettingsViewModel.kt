@@ -14,6 +14,9 @@ import com.drdisagree.teledrive.core.transfer.MaintenanceScheduler
 import com.drdisagree.teledrive.core.transfer.TransferScheduler
 import com.drdisagree.teledrive.core.update.UpdateChecker
 import com.drdisagree.teledrive.data.repository.LocalDataWiper
+import com.drdisagree.teledrive.core.common.SafeLog
+import com.drdisagree.teledrive.core.dedupe.DuplicateCleaner
+import com.drdisagree.teledrive.core.dedupe.DuplicateReport
 import com.drdisagree.teledrive.domain.model.BackupTrigger
 import com.drdisagree.teledrive.domain.model.UserPreferences
 import com.drdisagree.teledrive.domain.repository.BackupRepository
@@ -41,6 +44,7 @@ import com.drdisagree.teledrive.resources.message_thumbnails_cleared
 import com.drdisagree.teledrive.resources.message_wrong_passphrase
 import com.drdisagree.teledrive.resources.rebuild_locked_files
 import com.drdisagree.teledrive.resources.settings_debug_log_empty
+import com.drdisagree.teledrive.resources.settings_duplicates_removed
 import com.drdisagree.teledrive.resources.settings_free_up_none
 import com.drdisagree.teledrive.resources.settings_nothing_to_remove
 import kotlinx.coroutines.Dispatchers
@@ -78,7 +82,8 @@ class SettingsViewModel(
     private val transferScheduler: TransferScheduler,
     val permissionChecker: PermissionChecker,
     private val updateChecker: UpdateChecker,
-    private val debugLogRecorder: DebugLogRecorder
+    private val debugLogRecorder: DebugLogRecorder,
+    private val duplicateCleaner: DuplicateCleaner
 ) : ViewModel() {
 
     private val user = MutableStateFlow<TelegramUser?>(null)
@@ -94,6 +99,12 @@ class SettingsViewModel(
 
     private val _keyBackupWorking = MutableStateFlow(false)
     val keyBackupWorking: StateFlow<Boolean> = _keyBackupWorking.asStateFlow()
+
+    private val _duplicates = MutableStateFlow<DuplicateReport?>(null)
+    val duplicates: StateFlow<DuplicateReport?> = _duplicates.asStateFlow()
+
+    private val _duplicatesWorking = MutableStateFlow(false)
+    val duplicatesWorking: StateFlow<Boolean> = _duplicatesWorking.asStateFlow()
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.preferences,
@@ -164,6 +175,34 @@ class SettingsViewModel(
             }
 
             is AppResult.Failure -> Unit
+        }
+    }
+
+    /** Counts copies that share a hash; nothing is deleted until the user confirms. */
+    fun scanDuplicates() {
+        if (_duplicatesWorking.value) return
+        viewModelScope.launch {
+            val chatId = settingsRepository.preferences.first().storageChatId ?: return@launch
+            _duplicatesWorking.value = true
+            _duplicates.value = runCatching { duplicateCleaner.find(chatId) }
+                .onFailure { SafeLog.w(TAG, "Could not scan duplicates", it) }
+                .getOrNull()
+            _duplicatesWorking.value = false
+        }
+    }
+
+    fun removeDuplicates() {
+        val groups = _duplicates.value?.groups.orEmpty()
+        if (groups.isEmpty() || _duplicatesWorking.value) return
+        viewModelScope.launch {
+            val chatId = settingsRepository.preferences.first().storageChatId ?: return@launch
+            _duplicatesWorking.value = true
+            val removed = runCatching { duplicateCleaner.remove(chatId, groups) }
+                .onFailure { SafeLog.w(TAG, "Could not remove duplicates", it) }
+                .getOrDefault(0)
+            _duplicates.value = runCatching { duplicateCleaner.find(chatId) }.getOrNull()
+            _duplicatesWorking.value = false
+            _messages.tryEmit(UiText.Resource(Res.string.settings_duplicates_removed, removed))
         }
     }
 
@@ -427,5 +466,9 @@ class SettingsViewModel(
                 is AppResult.Failure -> _messages.tryEmit(result.error.toUiText())
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "SettingsViewModel"
     }
 }

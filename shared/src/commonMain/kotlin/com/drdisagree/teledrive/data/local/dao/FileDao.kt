@@ -35,6 +35,15 @@ interface FileDao {
     )
     suspend fun liveMatchesBySize(sizeBytes: Long, chatId: Long?): List<FileEntity>
 
+    /** Live, uploaded files that carry a hash; the duplicate pass groups these in memory. */
+    @Query(
+        """SELECT * FROM files
+            WHERE chatId IS :chatId AND trashedAt IS NULL
+              AND contentHash IS NOT NULL AND messageId IS NOT NULL
+            ORDER BY messageId ASC"""
+    )
+    suspend fun liveHashed(chatId: Long): List<FileEntity>
+
     @Query(
         """SELECT category, COUNT(*) AS fileCount, SUM(sizeBytes) AS totalBytes
              FROM files

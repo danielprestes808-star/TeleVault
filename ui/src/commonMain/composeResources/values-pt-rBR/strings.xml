@@ -743,6 +743,13 @@
     <string name="settings_compact_layout">Layout compacto</string>
     <string name="settings_dynamic_color">Cor dinâmica</string>
     <string name="settings_drive_colors">Cores do Drive</string>
+    <string name="settings_remove_duplicates">Remover duplicados</string>
+    <string name="settings_duplicates_subtitle">Encontra cópias enviadas mais de uma vez</string>
+    <string name="settings_duplicates_scanning">Procurando duplicados…</string>
+    <string name="settings_duplicates_none">Nenhum duplicado encontrado.</string>
+    <string name="settings_duplicates_found">%1$d cópias extras, %2$s</string>
+    <string name="settings_duplicates_remove_action">Remover cópias</string>
+    <string name="settings_duplicates_removed">%1$d cópias removidas</string>
     <string name="albums_title">Álbuns</string>
     <string name="albums_subtitle">Cada álbum vira uma pasta e um tópico. Desligue um para tirá-lo do backup, ou limite-o ao Wi-Fi.</string>
     <string name="albums_item_count">%1$d itens</string>

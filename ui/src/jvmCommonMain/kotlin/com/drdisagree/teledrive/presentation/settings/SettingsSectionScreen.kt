@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -63,6 +64,7 @@ import com.drdisagree.teledrive.resources.backup_interval_labels
 import com.drdisagree.teledrive.resources.backup_interval_with_sweep
 import com.drdisagree.teledrive.resources.backup_size_limit_labels
 import com.drdisagree.teledrive.resources.common_back
+import com.drdisagree.teledrive.resources.common_cancel
 import com.drdisagree.teledrive.resources.common_clear
 import com.drdisagree.teledrive.resources.common_free_space
 import com.drdisagree.teledrive.resources.common_storage_channels
@@ -74,6 +76,12 @@ import com.drdisagree.teledrive.resources.settings_album_items
 import com.drdisagree.teledrive.resources.settings_gallery_albums_subtitle
 import com.drdisagree.teledrive.resources.albums_title
 import com.drdisagree.teledrive.resources.settings_gallery_albums_title
+import com.drdisagree.teledrive.resources.settings_duplicates_found
+import com.drdisagree.teledrive.resources.settings_duplicates_none
+import com.drdisagree.teledrive.resources.settings_duplicates_remove_action
+import com.drdisagree.teledrive.resources.settings_duplicates_scanning
+import com.drdisagree.teledrive.resources.settings_duplicates_subtitle
+import com.drdisagree.teledrive.resources.settings_remove_duplicates
 import com.drdisagree.teledrive.resources.settings_reset_action
 import com.drdisagree.teledrive.resources.settings_reset_drives
 import com.drdisagree.teledrive.resources.settings_reset_drives_message
@@ -1216,7 +1224,69 @@ private fun AdvancedSection(
     onOpenProxy: () -> Unit
 ) {
     val prefs = state.preferences
+    val duplicates by viewModel.duplicates.collectAsStateWithLifecycle()
+    val duplicatesWorking by viewModel.duplicatesWorking.collectAsStateWithLifecycle()
+    var showDuplicates by remember { mutableStateOf(false) }
+
+    if (showDuplicates) {
+        val report = duplicates
+        AlertDialog(
+            onDismissRequest = { showDuplicates = false },
+            title = { Text(stringResource(Res.string.settings_remove_duplicates)) },
+            text = {
+                Text(
+                    when {
+                        duplicatesWorking || report == null ->
+                            stringResource(Res.string.settings_duplicates_scanning)
+
+                        report.isEmpty -> stringResource(Res.string.settings_duplicates_none)
+                        else -> stringResource(
+                            Res.string.settings_duplicates_found,
+                            report.copyCount,
+                            formatBytes(report.wastedBytes)
+                        )
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removeDuplicates()
+                        showDuplicates = false
+                    },
+                    enabled = report != null && !report.isEmpty && !duplicatesWorking
+                ) {
+                    Text(stringResource(Res.string.settings_duplicates_remove_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDuplicates = false }) {
+                    Text(stringResource(Res.string.common_cancel))
+                }
+            }
+        )
+    }
+
     SettingsGroup {
+        add {
+            SettingsClickRow(
+                title = stringResource(Res.string.settings_remove_duplicates),
+                subtitle = when {
+                    duplicatesWorking -> stringResource(Res.string.settings_duplicates_scanning)
+                    duplicates == null -> stringResource(Res.string.settings_duplicates_subtitle)
+                    duplicates!!.isEmpty -> stringResource(Res.string.settings_duplicates_none)
+                    else -> stringResource(
+                        Res.string.settings_duplicates_found,
+                        duplicates!!.copyCount,
+                        formatBytes(duplicates!!.wastedBytes)
+                    )
+                },
+                onClick = {
+                    viewModel.scanDuplicates()
+                    showDuplicates = true
+                }
+            )
+        }
         add {
             SettingsClickRow(
                 title = stringResource(Res.string.settings_proxy),
@@ -1296,6 +1366,17 @@ private fun AdvancedSection(
             onDismiss = { confirmReset = false }
         )
     }
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1024L * 1024 * 1024 ->
+        ((bytes / (1024.0 * 1024 * 1024)) * 10).toLong().let { "${it / 10}.${it % 10} GB" }
+
+    bytes >= 1024L * 1024 ->
+        ((bytes / (1024.0 * 1024)) * 10).toLong().let { "${it / 10}.${it % 10} MB" }
+
+    bytes >= 1024 -> "${bytes / 1024} KB"
+    else -> "$bytes B"
 }
 
 private val intervalOptions = listOf(1, 2, 4, 6, 12, 24, 48)
