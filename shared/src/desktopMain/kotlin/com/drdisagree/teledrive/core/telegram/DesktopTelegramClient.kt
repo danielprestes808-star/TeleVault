@@ -474,7 +474,10 @@ class DesktopTelegramClient(
         storageChatMutex.withLock {
             awaitAuthorized()
             knownChatId?.let { candidate ->
-                if (isStorageChat(candidate)) {
+                // An imported forum is explicitly chosen by the user as a drive. It has no
+                // TeleVault marker, so validating it only with isStorageChat() silently replaced
+                // it with the app's private storage group during the first full resync.
+                if (isStorageChat(candidate) || isForum(candidate)) {
                     runCatchingCancellable {
                         val chat = send<TdApi.Chat>(TdApi.GetChat(candidate))
                         SafeLog.d(TAG, "Using drive '${chat.title}' #$candidate")
