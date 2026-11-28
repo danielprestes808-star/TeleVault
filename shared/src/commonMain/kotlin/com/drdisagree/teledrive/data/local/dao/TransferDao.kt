@@ -38,6 +38,9 @@ interface TransferDao {
     @Query("SELECT * FROM transfers WHERE id = :id")
     suspend fun byId(id: String): TransferEntity?
 
+    @Query("SELECT * FROM transfers WHERE state = 'FAILED' ORDER BY updatedAt ASC LIMIT :limit")
+    suspend fun failedBatch(limit: Int): List<TransferEntity>
+
     @Query("SELECT * FROM transfers WHERE id = :id")
     fun observeById(id: String): Flow<TransferEntity?>
 

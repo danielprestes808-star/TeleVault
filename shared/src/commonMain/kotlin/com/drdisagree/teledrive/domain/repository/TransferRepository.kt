@@ -44,6 +44,9 @@ interface TransferRepository {
 
     suspend fun retry(id: String)
 
+    /** Requeues all failed transfers in bounded batches, even when the queue is very large. */
+    suspend fun retryFailed()
+
     suspend fun pauseAll()
 
     suspend fun resumeAll()

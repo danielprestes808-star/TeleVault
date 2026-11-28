@@ -62,6 +62,8 @@ class TransfersViewModel(
 
     fun retry(id: String) = launch { transferRepository.retry(id) }
 
+    fun retryFailed() = launch { transferRepository.retryFailed() }
+
     fun pauseAll() = launch { transferRepository.pauseAll() }
 
     fun resumeAll() = launch { transferRepository.resumeAll() }

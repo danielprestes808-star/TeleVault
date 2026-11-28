@@ -186,6 +186,14 @@ fun TransfersScreen(
                         onDismissRequest = { showMenu = false }
                     ) {
                         DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.common_retry) + " (${state.failedTotal})") },
+                            enabled = state.failedTotal > 0,
+                            onClick = {
+                                showMenu = false
+                                viewModel.retryFailed()
+                            }
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(Res.string.transfers_cancel)) },
                             enabled = state.active.isNotEmpty() ||
                                     state.paused.isNotEmpty() ||

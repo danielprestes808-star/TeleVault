@@ -316,6 +316,8 @@
     <string name="search_section_files">Files</string>
     <string name="search_open_folder">Open containing folder</string>
     <string name="search_section_folders">Folders</string>
+    <string name="search_favorites_only">Favorites</string>
+    <string name="search_at_least_100_mb">≥100 MB</string>
 
     <!-- Files -->
     <string name="files">Files</string>

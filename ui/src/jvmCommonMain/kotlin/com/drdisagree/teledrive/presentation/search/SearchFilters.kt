@@ -8,6 +8,7 @@ data class SearchFilters(
     val category: FileCategory? = null,
     val backedUpOnly: Boolean = false,
     val notBackedUpOnly: Boolean = false,
+    val favoritesOnly: Boolean = false,
     val minSizeMb: Int? = null,
     val sortField: FileSortField = FileSortField.DATE_MODIFIED,
     val sortDirection: SortDirection = SortDirection.DESCENDING

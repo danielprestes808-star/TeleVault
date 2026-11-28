@@ -85,6 +85,8 @@ import com.drdisagree.teledrive.resources.common_move_trash
 import com.drdisagree.teledrive.resources.common_remove_from_offline
 import com.drdisagree.teledrive.resources.common_select_all
 import com.drdisagree.teledrive.resources.search_open_folder
+import com.drdisagree.teledrive.resources.search_favorites_only
+import com.drdisagree.teledrive.resources.search_at_least_100_mb
 import com.drdisagree.teledrive.resources.search_section_files
 import com.drdisagree.teledrive.resources.search_section_folders
 import org.jetbrains.compose.resources.stringResource
@@ -256,6 +258,18 @@ fun SearchScreen(
                         selected = state.filters.notBackedUpOnly,
                         onClick = { viewModel.setNotBackedUpOnly(!state.filters.notBackedUpOnly) },
                         label = { Text(stringResource(Res.string.app_not_backed_up)) }
+                    )
+                    FilterChip(
+                        selected = state.filters.favoritesOnly,
+                        onClick = { viewModel.setFavoritesOnly(!state.filters.favoritesOnly) },
+                        label = { Text(stringResource(Res.string.search_favorites_only)) }
+                    )
+                    FilterChip(
+                        selected = state.filters.minSizeMb != null,
+                        onClick = {
+                            viewModel.setMinimumSize(if (state.filters.minSizeMb == null) 100 else null)
+                        },
+                        label = { Text(stringResource(Res.string.search_at_least_100_mb)) }
                     )
                     FileCategory.entries.filter { it != FileCategory.OTHER }.forEach { category ->
                         FilterChip(

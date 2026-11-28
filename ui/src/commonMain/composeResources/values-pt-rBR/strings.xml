@@ -316,6 +316,8 @@
     <string name="search_section_files">Arquivos</string>
     <string name="search_open_folder">Abrir pasta do arquivo</string>
     <string name="search_section_folders">Pastas</string>
+    <string name="search_favorites_only">Favoritos</string>
+    <string name="search_at_least_100_mb">≥100 MB</string>
 
     <!-- Files -->
     <string name="files">Arquivos</string>

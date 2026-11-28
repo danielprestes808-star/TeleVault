@@ -54,6 +54,7 @@ class SearchViewModel(
         .flatMapLatest { (text, filterValues) ->
             if (text.isBlank() && filterValues.category == null &&
                 !filterValues.backedUpOnly && !filterValues.notBackedUpOnly &&
+                !filterValues.favoritesOnly &&
                 filterValues.minSizeMb == null
             ) {
                 flowOf(emptyList())
@@ -65,6 +66,7 @@ class SearchViewModel(
                         categories = filterValues.category?.let { listOf(it) } ?: emptyList(),
                         backedUpOnly = filterValues.backedUpOnly,
                         notBackedUpOnly = filterValues.notBackedUpOnly,
+                        favoritesOnly = filterValues.favoritesOnly,
                         minSizeBytes = filterValues.minSizeMb?.let { it.toLong() * 1024 * 1024 },
                         showArchived = true,
                         sortField = filterValues.sortField,
@@ -85,6 +87,7 @@ class SearchViewModel(
             val fileOnlyFilterActive = filterValues.category != null ||
                     filterValues.backedUpOnly ||
                     filterValues.notBackedUpOnly ||
+                    filterValues.favoritesOnly ||
                     filterValues.minSizeMb != null
             if (text.isBlank() || fileOnlyFilterActive) {
                 flowOf(emptyList())
@@ -167,6 +170,8 @@ class SearchViewModel(
 
     fun setCategory(category: FileCategory?) = filters.update { it.copy(category = category) }
 
+    fun setMinimumSize(sizeMb: Int?) = filters.update { it.copy(minSizeMb = sizeMb) }
+
     fun setBackedUpOnly(value: Boolean) = filters.update {
         it.copy(backedUpOnly = value, notBackedUpOnly = if (value) false else it.notBackedUpOnly)
     }
@@ -174,6 +179,8 @@ class SearchViewModel(
     fun setNotBackedUpOnly(value: Boolean) = filters.update {
         it.copy(notBackedUpOnly = value, backedUpOnly = if (value) false else it.backedUpOnly)
     }
+
+    fun setFavoritesOnly(value: Boolean) = filters.update { it.copy(favoritesOnly = value) }
 
     fun setSort(field: FileSortField, direction: SortDirection) = filters.update {
         it.copy(sortField = field, sortDirection = direction)

@@ -354,6 +354,24 @@ class TransferRepositoryImpl(
         }
     }
 
+    override suspend fun retryFailed() {
+        while (true) {
+            val now = System.currentTimeMillis()
+            val batch = transferDao.failedBatch(RETRY_BATCH_SIZE)
+            if (batch.isEmpty()) break
+            transferDao.upsertAll(batch.map { transfer ->
+                transfer.copy(
+                    state = TransferState.QUEUED,
+                    transferredBytes = 0,
+                    errorMessage = null,
+                    updatedAt = now
+                )
+            })
+        }
+        syncFileStates()
+        kickWorker()
+    }
+
     override suspend fun clearFinished() {
         transferDao.clearFinished()
         syncFileStates()
@@ -388,5 +406,6 @@ class TransferRepositoryImpl(
         private const val TAG = "TransferRepository"
         private const val STORAGE_MARGIN = 100L * 1024 * 1024
         private const val SQL_BATCH = 500
+        private const val RETRY_BATCH_SIZE = 300
     }
 }
