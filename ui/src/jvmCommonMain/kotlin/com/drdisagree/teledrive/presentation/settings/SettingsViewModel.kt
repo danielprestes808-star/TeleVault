@@ -274,6 +274,37 @@ class SettingsViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    val backupAllStorage: StateFlow<Boolean> = settingsRepository.preferences
+        .map { it.storageChatId }
+        .distinctUntilChanged()
+        .flatMapLatest { chatId ->
+            channelRepository.observeChannels().map { channels ->
+                channels.firstOrNull { it.chatId == chatId }?.backupAllStorage ?: true
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setBackupAllStorage(enabled: Boolean) {
+        viewModelScope.launch {
+            backupFolderEditMutex.withLock {
+                val chatId = settingsRepository.preferences.first().storageChatId ?: run {
+                    _messages.tryEmit(UiText.Resource(Res.string.settings_folder_edit_no_drive))
+                    return@withLock
+                }
+                try {
+                    channelRepository.setBackupAllStorage(chatId, enabled)
+                    backupRepository.syncActiveSessionWithSelection()
+                    rescheduleWork()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    SafeLog.e(TAG, "Could not save backup scope", e)
+                    _messages.tryEmit(UiText.Resource(Res.string.settings_folder_edit_failed))
+                }
+            }
+        }
+    }
+
     fun addBackupFolder(path: String) {
         editBackupFolders { it + path }
     }
@@ -295,6 +326,7 @@ class SettingsViewModel(
                     val after = transform(before)
                     if (after == before) return@withLock
                     channelRepository.setBackupFolders(chatId, after)
+                    channelRepository.setBackupAllStorage(chatId, false)
                     backupRepository.syncActiveSessionWithSelection()
                     rescheduleWork()
                 } catch (e: CancellationException) {

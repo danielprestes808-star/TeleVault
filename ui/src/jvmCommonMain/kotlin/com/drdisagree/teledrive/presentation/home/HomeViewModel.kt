@@ -192,7 +192,9 @@ class HomeViewModel(
                 (session?.transferredBytes ?: 0L) + runningBackupBytes
             ).coerceAtMost(session?.totalBytes ?: 0L),
             missingPermissions = missing,
-            backupFoldersSelected = drive?.backupFolders?.isNotEmpty() == true,
+            backupFoldersSelected = drive?.let {
+                it.backupAllStorage || it.backupFolders.isNotEmpty()
+            } == true,
             activeChannel = drive,
             storage = storage,
             autoBackupEnabled = misc.autoBackupEnabled,

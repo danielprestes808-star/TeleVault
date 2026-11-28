@@ -43,6 +43,8 @@ sealed interface AppError {
 
     data object ChannelLimitReached : AppError
 
+    data object TelegramAccountRestricted : AppError
+
     data object InvalidApiCredentials : AppError
 
     data object InvalidPhoneNumber : AppError

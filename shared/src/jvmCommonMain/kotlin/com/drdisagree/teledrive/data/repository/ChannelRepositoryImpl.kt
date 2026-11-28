@@ -217,12 +217,20 @@ class ChannelRepositoryImpl(
         val legacy = settingsRepository.preferences.first().backupFolders
         if (legacy.isEmpty()) return emptySet()
         setBackupFolders(chatId, legacy)
+        setBackupAllStorage(chatId, false)
         SafeLog.d(TAG, "Adopted ${legacy.size} backup folders from device settings")
         return legacy
     }
 
     override suspend fun setBackupFolders(chatId: Long, folders: Set<String>) {
         channelDao.setBackupFolders(chatId, folders.joinToString(FOLDER_SEPARATOR))
+    }
+
+    override suspend fun backupAllStorage(chatId: Long): Boolean =
+        channelDao.byId(chatId)?.backupAllStorage ?: true
+
+    override suspend fun setBackupAllStorage(chatId: Long, enabled: Boolean) {
+        channelDao.setBackupAllStorage(chatId, enabled)
     }
 
     override suspend fun albumPolicies(chatId: Long): Map<String, AlbumPolicy> {
@@ -283,6 +291,7 @@ class ChannelRepositoryImpl(
         remoteFileCount = remoteFileCount,
         storedBytes = channelDao.storedBytes(chatId),
         backupFolders = backupFolders.toFolderSet(),
+        backupAllStorage = backupAllStorage,
         photoPath = photoPath?.takeIf { File(it).exists() },
         isActive = chatId == activeId,
         isIndexed = lastOpenedAt > 0 || channelDao.fileCount(chatId) > 0,
@@ -297,7 +306,9 @@ class ChannelRepositoryImpl(
         block()
     } catch (e: TelegramException) {
         AppResult.Failure(
-            if (e.isChannelLimit) {
+            if (e.isUserRestricted) {
+                AppError.TelegramAccountRestricted
+            } else if (e.isChannelLimit) {
                 AppError.ChannelLimitReached
             } else if (e.isRateLimit) {
                 AppError.RateLimited(e.retryAfterSeconds ?: 0)

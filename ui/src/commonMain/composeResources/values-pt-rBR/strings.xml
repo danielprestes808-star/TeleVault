@@ -672,7 +672,9 @@
     <string name="settings_backup_sources_title">O que incluir no backup</string>
     <string name="settings_backup_rules_title">Rede e limites dos arquivos</string>
     <string name="settings_backup_scope_all">Sem pastas selecionadas: todo o armazenamento compartilhado acessível está incluído. Selecione pastas para limitar a verificação e toque em Fazer backup agora. Use as exclusões para ignorar locais específicos.</string>
-    <string name="settings_backup_scope_custom">Seleção personalizada: %1$d pastas incluídas. Os álbuns da galeria são configurados separadamente.</string>
+    <string name="settings_backup_scope_custom">Seleção personalizada: %1$d pastas do aparelho. Os álbuns da galeria são configurados separadamente.</string>
+    <string name="settings_backup_all_storage">Fazer backup de todo o armazenamento acessível</string>
+    <string name="settings_backup_all_storage_summary">Inclui todas as pastas deste aparelho que o app consegue ler</string>
     <string name="settings_folder_edit_no_drive">Escolha ou crie um drive nas configurações da conta antes de selecionar as pastas.</string>
     <string name="settings_folder_edit_failed">Não foi possível salvar a seleção de pastas. Tente novamente.</string>
     <string name="settings_manual_backup_subtitle">Verificar agora as pastas e os álbuns selecionados.</string>
@@ -1006,6 +1008,7 @@
     <string name="error_rate_limited">Limite de requisições do Telegram atingido. Tente novamente em %1$ds</string>
     <string name="error_sign_in_required">Entre no Telegram para continuar</string>
     <string name="error_telegram">Erro no Telegram: %1$s</string>
+    <string name="error_telegram_account_restricted">O Telegram restringiu esta conta de criar grupos. Seu login está funcionando; use um drive existente ou peça ao Telegram para revisar a restrição.</string>
     <string name="error_timed_out">A operação expirou</string>
     <string name="error_transfer_incomplete">A transferência não foi concluída</string>
     <string name="error_unknown">Ocorreu um erro</string>

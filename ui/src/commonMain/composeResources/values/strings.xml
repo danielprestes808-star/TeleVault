@@ -671,7 +671,9 @@
     <string name="settings_backup_sources_title">What to back up</string>
     <string name="settings_backup_rules_title">Network and file rules</string>
     <string name="settings_backup_scope_all">No folders selected: all accessible shared storage is included. Select one or more folders to limit the scan, then tap Back up now. Use exclusions to skip specific locations.</string>
-    <string name="settings_backup_scope_custom">Custom selection: %1$d folders included. Gallery albums are managed separately.</string>
+    <string name="settings_backup_scope_custom">Custom selection: %1$d device folders. Gallery albums are managed separately.</string>
+    <string name="settings_backup_all_storage">Back up all accessible storage</string>
+    <string name="settings_backup_all_storage_summary">Include every readable folder on this device</string>
     <string name="settings_folder_edit_no_drive">Choose or create a storage drive in Account settings before selecting backup folders.</string>
     <string name="settings_folder_edit_failed">Could not save the folder selection. Please try again.</string>
     <string name="settings_manual_backup_subtitle">Scan the selected folders and gallery albums now.</string>
@@ -1008,6 +1010,7 @@
     <string name="error_rate_limited">Telegram rate limit. Try again in %1$ds</string>
     <string name="error_sign_in_required">Sign in to Telegram to continue</string>
     <string name="error_telegram">Telegram error: %1$s</string>
+    <string name="error_telegram_account_restricted">Telegram has restricted this account from creating groups. Your sign-in is working; use an existing drive or ask Telegram to review the restriction.</string>
     <string name="error_timed_out">The operation timed out</string>
     <string name="error_transfer_incomplete">Transfer did not finish</string>
     <string name="error_unknown">Something went wrong</string>

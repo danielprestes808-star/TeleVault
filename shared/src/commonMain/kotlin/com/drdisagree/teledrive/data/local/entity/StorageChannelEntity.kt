@@ -1,6 +1,7 @@
 package com.drdisagree.teledrive.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 
 /** Files and folders carry the owning chatId, so several drives share one database. */
@@ -9,6 +10,7 @@ data class StorageChannelEntity(
     @PrimaryKey val chatId: Long,
     val title: String,
     val backupFolders: String = "",
+    @ColumnInfo(defaultValue = "1") val backupAllStorage: Boolean = true,
     /** JSON of album name -> policy; empty keeps every album on. */
     val albumSettings: String = "",
     val photoPath: String? = null,

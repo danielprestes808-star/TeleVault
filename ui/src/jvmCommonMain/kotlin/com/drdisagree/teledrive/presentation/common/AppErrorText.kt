@@ -5,6 +5,7 @@ import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.error_authentication_failed
 import com.drdisagree.teledrive.resources.error_backup_running
 import com.drdisagree.teledrive.resources.error_channel_limit
+import com.drdisagree.teledrive.resources.error_telegram_account_restricted
 import com.drdisagree.teledrive.resources.error_encryption_failed
 import com.drdisagree.teledrive.resources.error_file_too_large
 import com.drdisagree.teledrive.resources.error_folder_exists
@@ -63,6 +64,7 @@ fun AppError.toUiText(): UiText = when (this) {
     is AppError.NoLocalCopy -> UiText.Resource(Res.string.error_no_local_copy)
     is AppError.LastDriveRemaining -> UiText.Resource(Res.string.error_last_drive)
     is AppError.ChannelLimitReached -> UiText.Resource(Res.string.error_channel_limit)
+    is AppError.TelegramAccountRestricted -> UiText.Resource(Res.string.error_telegram_account_restricted)
     is AppError.InvalidApiCredentials -> UiText.Resource(Res.string.error_invalid_api)
     is AppError.InvalidPhoneNumber -> UiText.Resource(Res.string.error_invalid_phone)
     is AppError.IncorrectCode -> UiText.Resource(Res.string.error_incorrect_code)

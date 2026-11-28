@@ -95,9 +95,8 @@ class BackupRepositoryImpl(
         } else {
             emptySet()
         }
-        // Nothing picked means everything: the whole shared storage is walked, so a fresh install
-        // backs up the phone without a folder dialog.
-        val selectedFolders = folders.ifEmpty { defaultBackupRoots() }
+        val allStorage = activeChatId == null || channelRepository.backupAllStorage(activeChatId)
+        val selectedFolders = if (allStorage) defaultBackupRoots() else folders
         // The gallery is read straight from the device, so albums need no folder selection.
         val albums = runCatching { albumSource.albums() }
             .onFailure { SafeLog.w(TAG, "Could not read gallery albums", it) }
@@ -604,14 +603,17 @@ class BackupRepositoryImpl(
 
     override suspend fun syncActiveSessionWithSelection() {
         val session = backupDao.activeSession() ?: return
-        val folders = settingsRepository.preferences.first().storageChatId
-            ?.let { channelRepository.backupFolders(it) }
-            .orEmpty()
+        val chatId = settingsRepository.preferences.first().storageChatId
+        val allStorage = chatId == null || channelRepository.backupAllStorage(chatId)
+        val folders = if (allStorage) emptySet() else chatId?.let {
+            channelRepository.backupFolders(it)
+        }.orEmpty()
         var dropped = 0
         for (transfer in transferDao.bySession(session.id)) {
             if (transfer.state.isTerminal) continue
             val sourcePath = transfer.fileId?.let { fileDao.byId(it)?.localPath } ?: continue
-            if (folders.none { isInsideFolder(sourcePath, it) }) {
+            if (!allStorage && !sourcePath.startsWith("content:") &&
+                folders.none { isInsideFolder(sourcePath, it) }) {
                 cancelTransfer(transfer)
                 dropped++
             }
@@ -660,7 +662,7 @@ class BackupRepositoryImpl(
     private fun canonicalOf(path: String): String =
         runCatching { File(path).canonicalPath }.getOrDefault(path)
 
-    /// Everything under the shared storage is backed up when the user picked nothing.
+    /// Root used when the user explicitly chooses all accessible storage.
     private fun defaultBackupRoots(): Set<String> =
         storagePaths.externalStorageRoot?.absolutePath?.let { setOf(it) } ?: emptySet()
 

@@ -12,6 +12,18 @@ val MIGRATION_18_19 = object : Migration(18, 19) {
     }
 }
 
+val MIGRATION_19_20 = object : Migration(19, 20) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "ALTER TABLE `storage_channels` ADD COLUMN `backupAllStorage` INTEGER NOT NULL DEFAULT 1"
+        )
+        // Existing empty selections mean all storage; saved folders mean custom selection.
+        connection.execSQL(
+            "UPDATE `storage_channels` SET `backupAllStorage` = CASE WHEN trim(`backupFolders`) = '' THEN 1 ELSE 0 END"
+        )
+    }
+}
+
 val MIGRATION_17_18 = object : Migration(17, 18) {
     override fun migrate(connection: SQLiteConnection) {
         connection.execSQL("ALTER TABLE `folders` ADD COLUMN `topicId` INTEGER")
@@ -330,5 +342,6 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_15_16,
     MIGRATION_16_17,
     MIGRATION_17_18,
-    MIGRATION_18_19
+    MIGRATION_18_19,
+    MIGRATION_19_20
 )

@@ -14,6 +14,10 @@ class TelegramException(
                 message.contains("too many chats", ignoreCase = true) ||
                 message.contains("Too much chats", ignoreCase = true)
 
+    val isUserRestricted: Boolean
+        get() = code == 406 && (message.contains("USER_RESTRICTED", ignoreCase = true) ||
+                message.contains("can't create channels or chats", ignoreCase = true))
+
     val isNetworkFailure: Boolean
         get() = code == 500 && message.contains(
             "network",

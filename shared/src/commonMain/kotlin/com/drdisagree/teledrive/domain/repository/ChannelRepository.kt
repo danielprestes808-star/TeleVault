@@ -41,4 +41,8 @@ interface ChannelRepository {
     suspend fun supportsTopics(chatId: Long): Boolean
 
     suspend fun setBackupFolders(chatId: Long, folders: Set<String>)
+
+    suspend fun backupAllStorage(chatId: Long): Boolean
+
+    suspend fun setBackupAllStorage(chatId: Long, enabled: Boolean)
 }

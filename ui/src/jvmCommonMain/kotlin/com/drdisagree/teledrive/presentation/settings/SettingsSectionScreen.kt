@@ -98,6 +98,8 @@ import com.drdisagree.teledrive.resources.settings_backup_sources_title
 import com.drdisagree.teledrive.resources.settings_backup_rules_title
 import com.drdisagree.teledrive.resources.settings_backup_scope_all
 import com.drdisagree.teledrive.resources.settings_backup_scope_custom
+import com.drdisagree.teledrive.resources.settings_backup_all_storage
+import com.drdisagree.teledrive.resources.settings_backup_all_storage_summary
 import com.drdisagree.teledrive.resources.settings_album_summary
 import com.drdisagree.teledrive.resources.settings_backup_health_title
 import com.drdisagree.teledrive.resources.settings_backup_health_empty
@@ -442,6 +444,7 @@ private fun BackupSection(
 ) {
     val prefs = state.preferences
     val backupFolders by viewModel.backupFolders.collectAsStateWithLifecycle()
+    val backupAllStorage by viewModel.backupAllStorage.collectAsStateWithLifecycle()
     val galleryAlbums by viewModel.galleryAlbums.collectAsStateWithLifecycle()
     val recentSessions by viewModel.recentBackupSessions.collectAsStateWithLifecycle()
     var folderToRemove by remember { mutableStateOf<String?>(null) }
@@ -564,10 +567,10 @@ private fun BackupSection(
     Spacer(Modifier.height(16.dp))
     SettingsSectionTitle(stringResource(Res.string.settings_backup_folders_title))
     Text(
-        text = if (backupFolders.isEmpty()) {
-            stringResource(Res.string.settings_backup_scope_all)
-        } else {
+        text = if (!backupAllStorage) {
             stringResource(Res.string.settings_backup_scope_custom, backupFolders.size)
+        } else {
+            stringResource(Res.string.settings_backup_scope_all)
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -579,12 +582,21 @@ private fun BackupSection(
     val standardPaths = standardFolders.map { it.path }.toSet()
     val customFolders = backupFolders.filterNot { it in standardPaths }
     SettingsGroup {
+        add {
+            SettingsCheckRow(
+                title = stringResource(Res.string.settings_backup_all_storage),
+                subtitle = stringResource(Res.string.settings_backup_all_storage_summary),
+                checked = backupAllStorage,
+                onChange = viewModel::setBackupAllStorage
+            )
+        }
         standardFolders.forEach { folder ->
             add {
                 SettingsCheckRow(
                     title = stringResource(folder.label),
                     subtitle = folder.path,
                     checked = folder.path in backupFolders,
+                    enabled = !backupAllStorage,
                     onChange = { checked ->
                         if (checked) {
                             viewModel.addBackupFolder(folder.path)
@@ -596,7 +608,7 @@ private fun BackupSection(
             }
         }
         customFolders.forEach { folder ->
-            add {
+            add(visible = !backupAllStorage) {
                 SettingsClickRow(
                     title = folder.substringAfterLast('/', folder),
                     subtitle = stringResource(Res.string.backup_folder_subtitle, folder),
