@@ -110,6 +110,8 @@ import com.drdisagree.teledrive.resources.settings_backup_status_completed
 import com.drdisagree.teledrive.resources.settings_backup_status_errors
 import com.drdisagree.teledrive.resources.settings_backup_status_failed
 import com.drdisagree.teledrive.resources.settings_backup_status_cancelled
+import com.drdisagree.teledrive.resources.settings_manual_backup_subtitle
+import com.drdisagree.teledrive.resources.settings_manual_backup_title
 import com.drdisagree.teledrive.resources.settings_backup_interval
 import com.drdisagree.teledrive.resources.settings_backup_results
 import com.drdisagree.teledrive.resources.settings_block_screenshots
@@ -496,6 +498,16 @@ private fun BackupSection(
         )
     }
 
+    SettingsGroup {
+        add {
+            SettingsClickRow(
+                title = stringResource(Res.string.settings_manual_backup_title),
+                subtitle = stringResource(Res.string.settings_manual_backup_subtitle),
+                onClick = viewModel::startBackupNow
+            )
+        }
+    }
+
     SettingsSectionTitle(stringResource(Res.string.settings_backup_schedule_title))
     SettingsGroup {
         add {
@@ -569,7 +581,7 @@ private fun BackupSection(
     SettingsGroup {
         standardFolders.forEach { folder ->
             add {
-                SettingsSwitchRow(
+                SettingsCheckRow(
                     title = stringResource(folder.label),
                     subtitle = folder.path,
                     checked = folder.path in backupFolders,

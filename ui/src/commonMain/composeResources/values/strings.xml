@@ -670,8 +670,12 @@
     <string name="settings_backup_schedule_title">When to back up</string>
     <string name="settings_backup_sources_title">What to back up</string>
     <string name="settings_backup_rules_title">Network and file rules</string>
-    <string name="settings_backup_scope_all">No folders selected: all accessible shared storage is scanned. Selecting one or more folders changes this to only those folders. Use exclusions to skip specific locations.</string>
-    <string name="settings_backup_scope_custom">Only the %1$d selected folders are scanned. Gallery albums are managed separately.</string>
+    <string name="settings_backup_scope_all">No folders selected: all accessible shared storage is included. Select one or more folders to limit the scan, then tap Back up now. Use exclusions to skip specific locations.</string>
+    <string name="settings_backup_scope_custom">Custom selection: %1$d folders included. Gallery albums are managed separately.</string>
+    <string name="settings_folder_edit_no_drive">Choose or create a storage drive in Account settings before selecting backup folders.</string>
+    <string name="settings_folder_edit_failed">Could not save the folder selection. Please try again.</string>
+    <string name="settings_manual_backup_subtitle">Scan the selected folders and gallery albums now.</string>
+    <string name="settings_manual_backup_title">Back up now</string>
     <string name="settings_album_summary">%1$d albums · %2$d photos and videos</string>
     <string name="settings_backup_health_title">Recent backup</string>
     <string name="settings_backup_health_empty">No backup session has run yet.</string>

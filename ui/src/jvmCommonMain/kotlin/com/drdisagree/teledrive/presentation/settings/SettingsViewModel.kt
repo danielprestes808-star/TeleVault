@@ -35,7 +35,10 @@ import com.drdisagree.teledrive.presentation.files.ShareRequest
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.about_no_update
 import com.drdisagree.teledrive.resources.files_removed_local_copies
-import com.drdisagree.teledrive.resources.message_backing_up_new_folder
+import com.drdisagree.teledrive.resources.home_nothing_new_to_back_up
+import com.drdisagree.teledrive.resources.home_backing_up_new_files
+import com.drdisagree.teledrive.resources.settings_folder_edit_no_drive
+import com.drdisagree.teledrive.resources.settings_folder_edit_failed
 import com.drdisagree.teledrive.resources.message_cache_cleared
 import com.drdisagree.teledrive.resources.message_key_backup_saved
 import com.drdisagree.teledrive.resources.settings_reset_done
@@ -51,6 +54,7 @@ import com.drdisagree.teledrive.resources.settings_duplicates_removed_partial
 import com.drdisagree.teledrive.resources.settings_free_up_none
 import com.drdisagree.teledrive.resources.settings_nothing_to_remove
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -66,6 +70,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -89,6 +95,8 @@ class SettingsViewModel(
     private val duplicateCleaner: DuplicateCleaner,
     private val transferRepository: TransferRepository
 ) : ViewModel() {
+
+    private val backupFolderEditMutex = Mutex()
 
     private val user = MutableStateFlow<TelegramUser?>(null)
 
@@ -184,12 +192,19 @@ class SettingsViewModel(
 
     private suspend fun scanForNewBackupWork() {
         when (val result = backupRepository.startBackup(BackupTrigger.MANUAL)) {
-            is AppResult.Success -> result.value?.let {
-                _messages.tryEmit(UiText.Resource(Res.string.message_backing_up_new_folder))
-            }
+            is AppResult.Success -> _messages.tryEmit(
+                UiText.Resource(
+                    if (result.value == null) Res.string.home_nothing_new_to_back_up
+                    else Res.string.home_backing_up_new_files
+                )
+            )
 
-            is AppResult.Failure -> Unit
+            is AppResult.Failure -> _messages.tryEmit(result.error.toUiText())
         }
+    }
+
+    fun startBackupNow() {
+        viewModelScope.launch { scanForNewBackupWork() }
     }
 
     /** Counts copies that share a hash; nothing is deleted until the user confirms. */
@@ -269,14 +284,26 @@ class SettingsViewModel(
 
     private fun editBackupFolders(transform: (Set<String>) -> Set<String>) {
         viewModelScope.launch {
-            val chatId = settingsRepository.preferences.first().storageChatId ?: return@launch
-            val before = channelRepository.backupFolders(chatId)
-            val after = transform(before)
-            if (after == before) return@launch
-            channelRepository.setBackupFolders(chatId, after)
-            backupRepository.syncActiveSessionWithSelection()
-            rescheduleWork()
-            if ((after - before).isNotEmpty()) scanForNewBackupWork()
+            backupFolderEditMutex.withLock {
+                val chatId = settingsRepository.preferences.first().storageChatId
+                if (chatId == null) {
+                    _messages.tryEmit(UiText.Resource(Res.string.settings_folder_edit_no_drive))
+                    return@withLock
+                }
+                try {
+                    val before = channelRepository.backupFolders(chatId)
+                    val after = transform(before)
+                    if (after == before) return@withLock
+                    channelRepository.setBackupFolders(chatId, after)
+                    backupRepository.syncActiveSessionWithSelection()
+                    rescheduleWork()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    SafeLog.e(TAG, "Could not save backup folder selection", e)
+                    _messages.tryEmit(UiText.Resource(Res.string.settings_folder_edit_failed))
+                }
+            }
         }
     }
 
