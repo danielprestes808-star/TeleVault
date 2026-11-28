@@ -74,10 +74,7 @@ import com.drdisagree.teledrive.resources.lock_timeout_labels
 import com.drdisagree.teledrive.resources.rebuild_indexed_files
 import com.drdisagree.teledrive.resources.settings_add_another_folder
 import com.drdisagree.teledrive.resources.settings_app_lock
-import com.drdisagree.teledrive.resources.settings_album_items
-import com.drdisagree.teledrive.resources.settings_gallery_albums_subtitle
 import com.drdisagree.teledrive.resources.albums_title
-import com.drdisagree.teledrive.resources.settings_gallery_albums_title
 import com.drdisagree.teledrive.resources.settings_duplicates_found
 import com.drdisagree.teledrive.resources.settings_duplicates_none
 import com.drdisagree.teledrive.resources.settings_duplicates_remove_action
@@ -95,8 +92,24 @@ import com.drdisagree.teledrive.resources.settings_auto_lock
 import com.drdisagree.teledrive.resources.settings_automatic_backup
 import com.drdisagree.teledrive.resources.settings_back_new_media_instantly
 import com.drdisagree.teledrive.resources.settings_background_playback
-import com.drdisagree.teledrive.resources.settings_backup_everything_automatic
 import com.drdisagree.teledrive.resources.settings_backup_folders_title
+import com.drdisagree.teledrive.resources.settings_backup_schedule_title
+import com.drdisagree.teledrive.resources.settings_backup_sources_title
+import com.drdisagree.teledrive.resources.settings_backup_rules_title
+import com.drdisagree.teledrive.resources.settings_backup_scope_all
+import com.drdisagree.teledrive.resources.settings_backup_scope_custom
+import com.drdisagree.teledrive.resources.settings_album_summary
+import com.drdisagree.teledrive.resources.settings_backup_health_title
+import com.drdisagree.teledrive.resources.settings_backup_health_empty
+import com.drdisagree.teledrive.resources.settings_backup_health_summary
+import com.drdisagree.teledrive.resources.settings_backup_history_date
+import com.drdisagree.teledrive.resources.settings_backup_retry_failed
+import com.drdisagree.teledrive.resources.settings_backup_status_running
+import com.drdisagree.teledrive.resources.settings_backup_status_paused
+import com.drdisagree.teledrive.resources.settings_backup_status_completed
+import com.drdisagree.teledrive.resources.settings_backup_status_errors
+import com.drdisagree.teledrive.resources.settings_backup_status_failed
+import com.drdisagree.teledrive.resources.settings_backup_status_cancelled
 import com.drdisagree.teledrive.resources.settings_backup_interval
 import com.drdisagree.teledrive.resources.settings_backup_results
 import com.drdisagree.teledrive.resources.settings_block_screenshots
@@ -191,6 +204,7 @@ import com.drdisagree.teledrive.resources.theme_system
 import com.drdisagree.teledrive.resources.trash_clear_labels
 import com.drdisagree.teledrive.core.telegram.TelegramConnectionState
 import com.drdisagree.teledrive.domain.model.AppTheme
+import com.drdisagree.teledrive.domain.model.BackupSessionStatus
 import com.drdisagree.teledrive.domain.model.LayoutDensity
 import com.drdisagree.teledrive.domain.model.ViewMode
 import com.drdisagree.teledrive.presentation.platform.LocalDownloadLocationConfigurable
@@ -425,6 +439,9 @@ private fun BackupSection(
     onOpenAlbums: () -> Unit
 ) {
     val prefs = state.preferences
+    val backupFolders by viewModel.backupFolders.collectAsStateWithLifecycle()
+    val galleryAlbums by viewModel.galleryAlbums.collectAsStateWithLifecycle()
+    val recentSessions by viewModel.recentBackupSessions.collectAsStateWithLifecycle()
     var folderToRemove by remember { mutableStateOf<String?>(null) }
     val folderUnreadableMessage = UiText.Resource(Res.string.settings_folder_unreadable)
     val folderPicker = LocalFolderPicker.current
@@ -479,6 +496,7 @@ private fun BackupSection(
         )
     }
 
+    SettingsSectionTitle(stringResource(Res.string.settings_backup_schedule_title))
     SettingsGroup {
         add {
             SettingsSwitchRow(
@@ -499,7 +517,7 @@ private fun BackupSection(
                 }
             )
         }
-        add {
+        add(visible = prefs.autoBackupEnabled) {
             SettingsClickRow(
                 title = stringResource(Res.string.settings_backup_interval),
                 subtitle = if (prefs.instantBackupEnabled && prefs.autoBackupEnabled) {
@@ -513,68 +531,37 @@ private fun BackupSection(
                 onClick = { showIntervalDialog = true }
             )
         }
-        add {
-            SettingsSwitchRow(
-                title = stringResource(Res.string.settings_wi_fi_only),
-                subtitle = stringResource(Res.string.settings_wi_fi_only_summary),
-                checked = prefs.backupWifiOnly,
-                onChange = { value -> viewModel.update { it.copy(backupWifiOnly = value) } }
-            )
-        }
-        add {
-            SettingsSwitchRow(
-                title = stringResource(Res.string.settings_only_charging),
-                checked = prefs.backupChargingOnly,
-                onChange = { value ->
-                    viewModel.update { it.copy(backupChargingOnly = value) }
-                }
-            )
-        }
-        add {
-            SettingsClickRow(
-                title = stringResource(Res.string.settings_skip_files_larger_than),
-                subtitle = sizeLimitLabel(prefs.backupMaxFileSizeMb),
-                onClick = { showSizeLimitDialog = true }
-            )
-        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    SettingsSectionTitle(stringResource(Res.string.settings_backup_sources_title))
+    SettingsGroup {
         add {
             SettingsClickRow(
                 title = stringResource(Res.string.albums_title),
-                subtitle = stringResource(Res.string.settings_gallery_albums_title),
+                subtitle = stringResource(
+                    Res.string.settings_album_summary,
+                    galleryAlbums.size,
+                    galleryAlbums.sumOf { it.items.size }
+                ),
                 onClick = onOpenAlbums
             )
         }
-        add {
-            SettingsClickRow(
-                title = stringResource(Res.string.settings_exclusions),
-                subtitle = stringResource(Res.string.settings_files_folders_skipped_backup),
-                onClick = onOpenExclusions
-            )
-        }
     }
+
     Spacer(Modifier.height(16.dp))
     SettingsSectionTitle(stringResource(Res.string.settings_backup_folders_title))
-
-    val backupFolders by viewModel.backupFolders.collectAsStateWithLifecycle()
-    val galleryAlbums by viewModel.galleryAlbums.collectAsStateWithLifecycle()
-
-    if (backupFolders.isEmpty() && galleryAlbums.isEmpty()) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-        ) {
-            Text(
-                text = stringResource(Res.string.settings_backup_everything_automatic),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(16.dp)
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-    }
+    Text(
+        text = if (backupFolders.isEmpty()) {
+            stringResource(Res.string.settings_backup_scope_all)
+        } else {
+            stringResource(Res.string.settings_backup_scope_custom, backupFolders.size)
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+    )
+    Spacer(Modifier.height(8.dp))
 
     val standardFolders = LocalStandardFolders.current
     val standardPaths = standardFolders.map { it.path }.toSet()
@@ -599,7 +586,7 @@ private fun BackupSection(
         customFolders.forEach { folder ->
             add {
                 SettingsClickRow(
-                    title = folder.substringAfterLast('/'),
+                    title = folder.substringAfterLast('/', folder),
                     subtitle = stringResource(Res.string.backup_folder_subtitle, folder),
                     onClick = { folderToRemove = folder }
                 )
@@ -614,31 +601,102 @@ private fun BackupSection(
         }
     }
 
-    if (galleryAlbums.isNotEmpty()) {
-        Spacer(Modifier.height(16.dp))
-        SettingsSectionTitle(stringResource(Res.string.settings_gallery_albums_title))
-        Text(
-            text = stringResource(Res.string.settings_gallery_albums_subtitle),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
-        )
-        SettingsGroup {
-            galleryAlbums.forEach { album ->
+    Spacer(Modifier.height(16.dp))
+    SettingsSectionTitle(stringResource(Res.string.settings_backup_rules_title))
+    SettingsGroup {
+        add {
+            SettingsSwitchRow(
+                title = stringResource(Res.string.settings_wi_fi_only),
+                subtitle = stringResource(Res.string.settings_wi_fi_only_summary),
+                checked = prefs.backupWifiOnly,
+                enabled = prefs.autoBackupEnabled,
+                onChange = { value -> viewModel.update { it.copy(backupWifiOnly = value) } }
+            )
+        }
+        add {
+            SettingsSwitchRow(
+                title = stringResource(Res.string.settings_only_charging),
+                checked = prefs.backupChargingOnly,
+                enabled = prefs.autoBackupEnabled,
+                onChange = { value -> viewModel.update { it.copy(backupChargingOnly = value) } }
+            )
+        }
+        add {
+            SettingsClickRow(
+                title = stringResource(Res.string.settings_skip_files_larger_than),
+                subtitle = sizeLimitLabel(prefs.backupMaxFileSizeMb),
+                onClick = { showSizeLimitDialog = true }
+            )
+        }
+        add {
+            SettingsClickRow(
+                title = stringResource(Res.string.settings_exclusions),
+                subtitle = stringResource(Res.string.settings_files_folders_skipped_backup),
+                onClick = onOpenExclusions
+            )
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    SettingsSectionTitle(stringResource(Res.string.settings_backup_health_title))
+    SettingsGroup {
+        if (recentSessions.isEmpty()) {
+            add {
+                Text(
+                    text = stringResource(Res.string.settings_backup_health_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        } else {
+            recentSessions.forEachIndexed { index, session ->
                 add {
-                    SettingsClickRow(
-                        title = album.name,
-                        subtitle = pluralStringResource(
-                            Res.plurals.settings_album_items,
-                            album.items.size,
-                            album.items.size
-                        ),
-                        onClick = { }
-                    )
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(
+                            text = backupStatusLabel(session.status),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = stringResource(
+                                Res.string.settings_backup_history_date,
+                                Formatters.dateTime(session.completedAt ?: session.startedAt)
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(
+                                Res.string.settings_backup_health_summary,
+                                session.completedFiles,
+                                session.failedFiles,
+                                session.skippedFiles
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (index == 0 && session.failedFiles > 0) {
+                            TextButton(onClick = viewModel::retryFailedUploads) {
+                                Text(stringResource(Res.string.settings_backup_retry_failed))
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun backupStatusLabel(status: BackupSessionStatus): String = when (status) {
+    BackupSessionStatus.RUNNING -> stringResource(Res.string.settings_backup_status_running)
+    BackupSessionStatus.PAUSED -> stringResource(Res.string.settings_backup_status_paused)
+    BackupSessionStatus.COMPLETED -> stringResource(Res.string.settings_backup_status_completed)
+    BackupSessionStatus.COMPLETED_WITH_ERRORS ->
+        stringResource(Res.string.settings_backup_status_errors)
+    BackupSessionStatus.FAILED -> stringResource(Res.string.settings_backup_status_failed)
+    BackupSessionStatus.CANCELLED -> stringResource(Res.string.settings_backup_status_cancelled)
 }
 
 @Composable

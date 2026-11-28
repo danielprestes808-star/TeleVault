@@ -12,6 +12,8 @@ interface BackupRepository {
 
     fun observeLastBackupAt(): Flow<Long?>
 
+    fun observeRecentSessions(limit: Int): Flow<List<BackupSession>>
+
     /** Returns the session id, or null when there is nothing to back up. */
     suspend fun startBackup(trigger: BackupTrigger): AppResult<String?>
 

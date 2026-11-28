@@ -18,6 +18,7 @@ import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.dedupe.DuplicateCleaner
 import com.drdisagree.teledrive.core.dedupe.DuplicateReport
 import com.drdisagree.teledrive.domain.model.BackupTrigger
+import com.drdisagree.teledrive.domain.model.BackupSession
 import com.drdisagree.teledrive.domain.model.UserPreferences
 import com.drdisagree.teledrive.domain.repository.BackupRepository
 import com.drdisagree.teledrive.domain.repository.CacheRepository
@@ -26,6 +27,7 @@ import com.drdisagree.teledrive.domain.repository.FileRepository
 import com.drdisagree.teledrive.domain.repository.KeyBackupRepository
 import com.drdisagree.teledrive.domain.repository.SettingsRepository
 import com.drdisagree.teledrive.domain.repository.SyncRepository
+import com.drdisagree.teledrive.domain.repository.TransferRepository
 import com.drdisagree.teledrive.domain.repository.TelegramAuthRepository
 import com.drdisagree.teledrive.presentation.common.UiText
 import com.drdisagree.teledrive.presentation.common.toUiText
@@ -84,7 +86,8 @@ class SettingsViewModel(
     val permissionChecker: PermissionChecker,
     private val updateChecker: UpdateChecker,
     private val debugLogRecorder: DebugLogRecorder,
-    private val duplicateCleaner: DuplicateCleaner
+    private val duplicateCleaner: DuplicateCleaner,
+    private val transferRepository: TransferRepository
 ) : ViewModel() {
 
     private val user = MutableStateFlow<TelegramUser?>(null)
@@ -129,6 +132,13 @@ class SettingsViewModel(
 
     // Declared before init, which reads it: property initialisers run in declaration order.
     private val albumState = MutableStateFlow<List<MediaAlbum>>(emptyList())
+
+    val recentBackupSessions: StateFlow<List<BackupSession>> =
+        backupRepository.observeRecentSessions(3).stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            emptyList()
+        )
 
     val galleryAlbums: StateFlow<List<MediaAlbum>> = albumState.asStateFlow()
 
@@ -272,6 +282,10 @@ class SettingsViewModel(
 
     fun notify(message: UiText) {
         _messages.tryEmit(message)
+    }
+
+    fun retryFailedUploads() {
+        viewModelScope.launch { transferRepository.retryFailed() }
     }
 
     /** Drops the local index, drives and backup history so setup can start over. */
