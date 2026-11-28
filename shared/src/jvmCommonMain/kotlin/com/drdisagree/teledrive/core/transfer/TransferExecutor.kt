@@ -388,10 +388,15 @@ class TransferExecutor(
                                 )
                                 return@collect
                             }
+                            // A resumed large upload skips already stored parts, so its streaming
+                            // hasher cannot produce a complete hash. Compute it once before
+                            // persisting backup history, otherwise every later scan rechecks it.
+                            val completedHash = event.contentHash ?: contentHash
+                                ?: withContext(Dispatchers.IO) { Hashing.sha256(sourceFile) }
                             val first = event.parts.firstOrNull()
                                 ?: error("Upload finished with no parts")
-                            event.contentHash
-                                ?.takeIf { it != entity.contentHash }
+                            completedHash
+                                .takeIf { it != entity.contentHash }
                                 ?.let { fileDao.setContentHash(entity.id, it) }
                             fileDao.setPartCount(entity.id, event.parts.size)
                             fileDao.setRemoteMapping(
@@ -413,7 +418,7 @@ class TransferExecutor(
                                         fileId = entity.id,
                                         sizeBytes = manifest.sizeBytes,
                                         modifiedAt = sourceFile.lastModified(),
-                                        contentHash = contentHash,
+                                        contentHash = completedHash,
                                         backedUpAt = System.currentTimeMillis(),
                                         chatId = first.chatId
                                     )
@@ -425,7 +430,7 @@ class TransferExecutor(
                                 }
                             }
                             if (check == UploadCheck.VERIFIED) {
-                                releaseLocalCopy(transfer.type, entity, localPath, contentHash)
+                                releaseLocalCopy(transfer.type, entity, localPath, completedHash)
                             }
                             transferDao.setCompleted(transfer.id, System.currentTimeMillis())
                             outcome = TransferOutcome.Completed
