@@ -4,6 +4,7 @@ import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.domain.model.TransferTask
 import com.drdisagree.teledrive.domain.model.TransferSection
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 interface TransferRepository {
 
@@ -13,6 +14,9 @@ interface TransferRepository {
     fun observeSectionCount(section: TransferSection): Flow<Int>
 
     fun observeActiveCount(): Flow<Int>
+
+    /** Live bytes for in-progress backup uploads, separate from completed session totals. */
+    fun observeRunningBackupBytes(): Flow<Long> = flowOf(0L)
 
     fun observeActiveForFile(fileId: String): Flow<TransferTask?>
 

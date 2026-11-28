@@ -152,6 +152,8 @@ import com.drdisagree.teledrive.resources.home_search_drive
 import com.drdisagree.teledrive.resources.home_section_recent
 import com.drdisagree.teledrive.resources.home_section_storage
 import com.drdisagree.teledrive.resources.home_session_progress
+import com.drdisagree.teledrive.resources.home_session_bytes_progress
+import com.drdisagree.teledrive.resources.home_session_eta
 import com.drdisagree.teledrive.resources.home_status_connected
 import com.drdisagree.teledrive.resources.home_status_connecting
 import com.drdisagree.teledrive.resources.home_status_offline
@@ -778,6 +780,41 @@ private fun BackupCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
+                        if (session.totalBytes > 0) {
+                            val transferredBytes = state.backupTransferredBytes
+                                .coerceAtMost(session.totalBytes)
+                            Text(
+                                text = stringResource(
+                                    Res.string.home_session_bytes_progress,
+                                    Formatters.bytes(transferredBytes),
+                                    Formatters.bytes(session.totalBytes)
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            )
+                            val remainingBytes = session.totalBytes - transferredBytes
+                            val elapsedMs = (System.currentTimeMillis() - session.startedAt)
+                                .coerceAtLeast(1L)
+                            val bytesPerSecond =
+                                (transferredBytes.toDouble() * 1000 / elapsedMs).toLong()
+                            if (session.status == BackupSessionStatus.RUNNING &&
+                                state.backupHold == null && remainingBytes > 0 &&
+                                bytesPerSecond > 0
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        Res.string.home_session_eta,
+                                        Formatters.eta(
+                                            (remainingBytes / bytesPerSecond).coerceAtLeast(1L)
+                                        )
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(
+                                        alpha = 0.8f
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
             }

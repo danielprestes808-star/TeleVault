@@ -103,6 +103,12 @@ interface TransferDao {
     fun observeActiveCount(): Flow<Int>
 
     @Query(
+        """SELECT COALESCE(SUM(transferredBytes), 0) FROM transfers
+           WHERE type = 'BACKUP' AND state = 'RUNNING'"""
+    )
+    fun observeRunningBackupBytes(): Flow<Long>
+
+    @Query(
         """SELECT * FROM transfers
            WHERE type = 'DOWNLOAD' AND fileId IS NOT NULL AND state IN ('QUEUED', 'RUNNING')"""
     )

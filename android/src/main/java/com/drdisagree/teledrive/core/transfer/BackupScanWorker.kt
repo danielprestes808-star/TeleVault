@@ -8,6 +8,8 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.drdisagree.teledrive.core.common.AppError
+import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.domain.model.BackupTrigger
 import com.drdisagree.teledrive.domain.repository.BackupRepository
@@ -25,10 +27,18 @@ class BackupScanWorker(
 
     override suspend fun doWork(): Result {
         val prefs = settingsRepository.preferences.first()
-        val result = backupRepository.startBackup(BackupTrigger.MANUAL)
-        SafeLog.d(TAG, "Background scan finished: $result")
-        transferScheduler.kick(prefs.allowMeteredTransfers)
-        return Result.success()
+        return when (val result = backupRepository.startBackup(BackupTrigger.MANUAL)) {
+            is AppResult.Success -> {
+                SafeLog.d(TAG, "Background scan finished")
+                transferScheduler.kick(prefs.allowMeteredTransfers)
+                Result.success()
+            }
+
+            is AppResult.Failure -> {
+                SafeLog.w(TAG, "Background scan failed: ${result.error}")
+                if (result.error.isRetryableScanFailure()) Result.retry() else Result.failure()
+            }
+        }
     }
 
     companion object {
@@ -36,6 +46,11 @@ class BackupScanWorker(
         private const val TAG = "BackupScanWorker"
     }
 }
+
+private fun AppError.isRetryableScanFailure(): Boolean =
+    this is AppError.NetworkUnavailable ||
+            this is AppError.Timeout ||
+            this is AppError.RateLimited
 
 class WorkBackupScanScheduler(
     private val context: Context,

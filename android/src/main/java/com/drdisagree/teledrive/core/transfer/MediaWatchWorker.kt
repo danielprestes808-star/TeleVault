@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.core.transfer
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.drdisagree.teledrive.core.common.AppError
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.telegram.TelegramAuthState
@@ -48,10 +49,17 @@ class MediaWatchWorker(
             return Result.retry()
         }
 
-        backupRepository.startBackup(BackupTrigger.AUTOMATIC)
-        SafeLog.d(TAG, "Instant backup scan finished")
+        return when (val result = backupRepository.startBackup(BackupTrigger.AUTOMATIC)) {
+            is AppResult.Success -> {
+                SafeLog.d(TAG, "Instant backup scan finished")
+                Result.success()
+            }
 
-        return Result.success()
+            is AppResult.Failure -> {
+                SafeLog.w(TAG, "Instant backup scan failed: ${result.error}")
+                if (result.error.isRetryableScanFailure()) Result.retry() else Result.failure()
+            }
+        }
     }
 
     companion object {
@@ -60,3 +68,8 @@ class MediaWatchWorker(
         const val UNIQUE_NAME = "media_watch"
     }
 }
+
+private fun AppError.isRetryableScanFailure(): Boolean =
+    this is AppError.NetworkUnavailable ||
+            this is AppError.Timeout ||
+            this is AppError.RateLimited

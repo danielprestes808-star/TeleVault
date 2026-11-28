@@ -279,6 +279,8 @@
     <string name="home_section_recent">Terbaru</string>
     <string name="home_section_storage">Penyimpanan</string>
     <string name="home_session_progress">%1$d dari %2$d file</string>
+    <string name="home_session_bytes_progress">%1$s dari %2$s</string>
+    <string name="home_session_eta">tersisa %1$s</string>
     <string name="home_status_connected">Terhubung</string>
     <string name="home_status_connecting">Menghubungkan…</string>
     <string name="home_status_offline">Offline</string>

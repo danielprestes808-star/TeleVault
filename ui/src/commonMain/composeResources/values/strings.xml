@@ -298,6 +298,8 @@
     <string name="home_section_recent">Recent</string>
     <string name="home_section_storage">Storage</string>
     <string name="home_session_progress">%1$d of %2$d files</string>
+    <string name="home_session_bytes_progress">%1$s of %2$s</string>
+    <string name="home_session_eta">%1$s left</string>
     <string name="home_status_connected">Connected</string>
     <string name="home_status_connecting">Connecting…</string>
     <string name="home_status_offline">Offline</string>

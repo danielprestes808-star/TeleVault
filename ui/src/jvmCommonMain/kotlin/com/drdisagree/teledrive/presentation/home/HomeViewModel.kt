@@ -135,7 +135,10 @@ class HomeViewModel(
         countsAndStorage,
         fileRepository.observeRecent(12),
         fileRepository.observeFavoriteFolders(),
-        transferRepository.observeActiveCount(),
+        combine(
+            transferRepository.observeActiveCount(),
+            transferRepository.observeRunningBackupBytes()
+        ) { count, runningBackupBytes -> count to runningBackupBytes },
         combine(
             backupRepository.observeActiveSession(),
             telegramAuthRepository.connectionState,
@@ -167,6 +170,7 @@ class HomeViewModel(
         }
     ) { countsWithStorage, recents, favorites, activeTransfers, misc ->
         val (counts, storage, lastBackupAt) = countsWithStorage
+        val (activeTransferCount, runningBackupBytes) = activeTransfers
         val (syncing, session, connection, network, missing, drive) = misc
         val appLockEnabled = misc.appLockEnabled
         val showArchived = misc.showArchivedSection
@@ -184,6 +188,9 @@ class HomeViewModel(
             recentFiles = recents,
             favoriteFolders = favorites,
             activeBackup = session,
+            backupTransferredBytes = (
+                (session?.transferredBytes ?: 0L) + runningBackupBytes
+            ).coerceAtMost(session?.totalBytes ?: 0L),
             missingPermissions = missing,
             backupFoldersSelected = drive?.backupFolders?.isNotEmpty() == true,
             activeChannel = drive,
@@ -195,7 +202,7 @@ class HomeViewModel(
             showArchivedSection = showArchived,
             showHiddenSection = showHidden,
             showRecentSection = misc.showRecentSection,
-            activeTransferCount = activeTransfers,
+            activeTransferCount = activeTransferCount,
             offlineBytes = counts.offlineBytes,
             backupHold = misc.backupHold
         )
