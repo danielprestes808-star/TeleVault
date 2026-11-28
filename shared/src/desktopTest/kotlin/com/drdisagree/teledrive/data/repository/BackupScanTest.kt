@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.data.repository
 
+import com.drdisagree.teledrive.core.common.AppError
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
 import com.drdisagree.teledrive.core.files.AppStoragePaths
@@ -18,6 +19,7 @@ import com.drdisagree.teledrive.core.telegram.TelegramClient
 import com.drdisagree.teledrive.core.telegram.TelegramLimits
 import com.drdisagree.teledrive.core.transfer.CountingBackupSessionTracker
 import com.drdisagree.teledrive.core.transfer.TransferScheduler
+import com.drdisagree.teledrive.data.local.dao.BackupDao
 import com.drdisagree.teledrive.data.local.entity.BackupRecordEntity
 import com.drdisagree.teledrive.domain.model.BackupSessionStatus
 import com.drdisagree.teledrive.domain.model.BackupState
@@ -70,6 +72,22 @@ class BackupScanTest {
         val names = database.folderDao().allFolders(TEST_CHAT).map { it.name }
         assertTrue(names.any { it.endsWith("Images") })
         assertTrue(names.none { "Private" in it })
+    }
+
+    @Test
+    fun `a scan reports backup history errors instead of treating history as empty`() = runBlocking {
+        File(media, "a.jpg").writeText("a")
+        val brokenBackupDao = object : BackupDao by database.backupDao() {
+            override suspend fun recordsFor(chatId: Long?): List<BackupRecordEntity> =
+                error("history unavailable")
+        }
+
+        val result = backups(exclude = null, backupDao = brokenBackupDao)
+            .startBackup(BackupTrigger.MANUAL)
+
+        assertEquals(AppResult.Failure(AppError.Unknown("history unavailable")), result)
+        assertNull(database.backupDao().activeSession())
+        assertTrue(database.transferDao().nextQueued(10).isEmpty())
     }
 
     @Test
@@ -360,9 +378,10 @@ class BackupScanTest {
         exclude: String?,
         capturedAt: Long? = null,
         albums: MediaAlbumSource = NoMediaAlbums,
-        selectedFolders: Set<String>? = null
+        selectedFolders: Set<String>? = null,
+        backupDao: BackupDao = database.backupDao()
     ) = BackupRepositoryImpl(
-        backupDao = database.backupDao(),
+        backupDao = backupDao,
         fileDao = database.fileDao(),
         folderDao = database.folderDao(),
         transferDao = database.transferDao(),

@@ -42,6 +42,7 @@ import com.drdisagree.teledrive.core.network.NetworkStatus
 import com.drdisagree.teledrive.domain.model.AlbumPolicy
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -164,9 +165,14 @@ class BackupRepositoryImpl(
         var skipped = 0
         val reasons = mutableMapOf<BackupDecision, Int>()
         val planned = mutableListOf<PlannedUpload>()
-        val records = runCatching { backupDao.recordsFor(activeChatId) }
-            .getOrDefault(emptyList())
-            .associateBy { it.sourcePath }
+        val records = try {
+            backupDao.recordsFor(activeChatId).associateBy { it.sourcePath }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            SafeLog.e(TAG, "Could not read backup history", e)
+            return AppResult.Failure(AppError.Unknown(e.message))
+        }
         for (candidate in candidates) {
             val existing = records[candidate.absolutePath]
             if (existing == null &&

@@ -17,8 +17,10 @@ import com.drdisagree.teledrive.domain.model.TransferType
 import com.drdisagree.teledrive.domain.model.UserPreferences
 import com.drdisagree.teledrive.testing.unused
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -65,6 +67,26 @@ class BackupHoldDrainTest {
 
         assertEquals(TransferState.FAILED, transfers.byId("backup")!!.state)
         assertTrue(resume.requests.isEmpty())
+    }
+
+    @Test
+    fun `backups run in parallel up to the configured transfer concurrency`() = runBlocking {
+        queue("backup-1", TransferType.BACKUP)
+        queue("backup-2", TransferType.BACKUP)
+        val active = AtomicInteger()
+        val maxActive = AtomicInteger()
+        val drainer = drainer(UserPreferences(transferConcurrency = 2), charging = true)
+
+        withTimeout(30.seconds) {
+            drainer.drain(isStopped = { false }) {
+                val count = active.incrementAndGet()
+                maxActive.updateAndGet { maxOf(it, count) }
+                delay(100)
+                active.decrementAndGet()
+            }
+        }
+
+        assertEquals(2, maxActive.get())
     }
 
     @Test

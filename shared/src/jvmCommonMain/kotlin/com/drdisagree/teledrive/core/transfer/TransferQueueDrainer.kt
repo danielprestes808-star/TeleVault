@@ -131,20 +131,15 @@ class TransferQueueDrainer(
 
     private suspend fun nextClaimable(
         includeBackups: Boolean,
-        skip: Set<String> = emptySet(),
-        includeUploads: Boolean = true
+        skip: Set<String> = emptySet()
     ): TransferEntity? {
-        val types = TransferType.entries.filter { type ->
-            (includeBackups || type != TransferType.BACKUP) &&
-                    (includeUploads || type.isIncoming)
-        }
+        val types = TransferType.entries.filter { includeBackups || it != TransferType.BACKUP }
         if (types.isEmpty()) return null
         return transferDao.nextQueuedOf(types, skip.size + 1).firstOrNull { it.id !in skip }
     }
 
     private suspend fun claimNextQueued(includeBackups: Boolean): String? = claimLock.withLock {
-        val uploading = executing.values.any { !it.isIncoming }
-        val next = nextClaimable(includeBackups, executing.keys, includeUploads = !uploading)
+        val next = nextClaimable(includeBackups, executing.keys)
             ?: return@withLock null
         transferDao.setState(next.id, TransferState.RUNNING, System.currentTimeMillis())
         executing[next.id] = next.type
