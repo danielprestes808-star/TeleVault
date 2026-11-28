@@ -17,6 +17,12 @@ interface TelegramClient {
     /** Scanning every chat is skipped once a name search finds all of [knownChatIds]. */
     suspend fun listStorageChannels(knownChatIds: List<Long> = emptyList()): List<StorageChannel>
 
+    /** Forum supergroups already present in the account's main and archived chat lists. */
+    suspend fun listForumSupergroups(): List<StorageChannel>
+
+    /** Revalidates a user-selected chat and returns it only if it is a forum supergroup. */
+    suspend fun getForumSupergroup(chatId: Long): StorageChannel
+
     suspend fun createStorageChannel(label: String): StorageChannel
 
     /** True when the chat is a forum supergroup, which is what enables topic folders. */
@@ -42,6 +48,9 @@ interface TelegramClient {
     suspend fun linkPreview(url: String, withImage: Boolean): LinkMetadata?
 
     suspend fun renameStorageChannel(chatId: Long, label: String): String
+
+    /** Changes the title verbatim for a user-selected existing group. */
+    suspend fun renameForumSupergroup(chatId: Long, title: String): String
 
     /** Deletes the channel and everything in it, for every member. */
     suspend fun deleteStorageChannel(chatId: Long)

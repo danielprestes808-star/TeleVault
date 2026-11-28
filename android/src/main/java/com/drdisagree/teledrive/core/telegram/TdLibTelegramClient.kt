@@ -638,6 +638,14 @@ class TdLibTelegramClient(
         return title
     }
 
+    override suspend fun renameForumSupergroup(chatId: Long, title: String): String {
+        awaitAuthorized()
+        val cleanTitle = title.trim().take(MAX_CHAT_TITLE_LENGTH)
+        if (cleanTitle.isEmpty()) throw TelegramException(400, "CHAT_TITLE_EMPTY")
+        send<TdApi.Ok>(TdApi.SetChatTitle(chatId, cleanTitle))
+        return cleanTitle
+    }
+
     override suspend fun fetchChannelPhoto(chatId: Long): String? {
         awaitAuthorized()
         val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
@@ -718,6 +726,46 @@ class TdLibTelegramClient(
             .also { found ->
                 SafeLog.d(TAG, "Discovered ${found.size} drives, ${known.size} already known")
             }
+    }
+
+    override suspend fun listForumSupergroups(): List<StorageChannel> {
+        awaitAuthorized()
+        val candidates = LinkedHashSet<Long>()
+        for (chatList in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
+            loadEveryChat(chatList)
+            runCatching { send(TdApi.GetChats(chatList, CHAT_LIST_LIMIT)) }
+                .getOrNull()?.chatIds?.forEach { candidates.add(it) }
+        }
+        return candidates.mapNotNull { chatId ->
+            runCatching {
+                val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
+                val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
+                val forum = send<TdApi.Supergroup>(TdApi.GetSupergroup(type.supergroupId)).isForum
+                if (!forum) return@runCatching null
+                StorageChannel(
+                    chatId = chatId,
+                    title = chat.title,
+                    documentCount = 0,
+                    photoPath = chat.photo?.small?.local?.path?.takeIf { it.isNotEmpty() },
+                    isForum = true
+                )
+            }.getOrNull()
+        }.sortedBy { it.title.lowercase() }
+    }
+
+    override suspend fun getForumSupergroup(chatId: Long): StorageChannel {
+        awaitAuthorized()
+        val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
+        val type = chat.type as? TdApi.ChatTypeSupergroup
+            ?: throw TelegramException(400, "CHAT_NOT_SUPERGROUP")
+        val forum = send<TdApi.Supergroup>(TdApi.GetSupergroup(type.supergroupId)).isForum
+        return StorageChannel(
+            chatId = chatId,
+            title = chat.title,
+            documentCount = documentCount(chatId),
+            photoPath = chat.photo?.small?.local?.path?.takeIf { it.isNotEmpty() },
+            isForum = forum
+        )
     }
 
     private suspend fun validateCandidates(candidates: Set<Long>): List<StorageChannel> =
@@ -1439,6 +1487,7 @@ class TdLibTelegramClient(
         private const val HISTORY_RETRY_MS = 400L
         private const val PHOTO_PRIORITY = 16
         private const val MAX_LABEL_LENGTH = 48
+        private const val MAX_CHAT_TITLE_LENGTH = 128
         private const val STORAGE_CHAT_TITLE = AppBrand.NAME
         private const val TOPIC_PAGE_LIMIT = 100
         private const val FORUM_PROBE_ATTEMPTS = 8

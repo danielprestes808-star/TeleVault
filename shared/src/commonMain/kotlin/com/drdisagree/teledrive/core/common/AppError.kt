@@ -45,6 +45,8 @@ sealed interface AppError {
 
     data object TelegramAccountRestricted : AppError
 
+    data class ForumTopicSetupIncomplete(val created: Int, val total: Int) : AppError
+
     data object InvalidApiCredentials : AppError
 
     data object InvalidPhoneNumber : AppError

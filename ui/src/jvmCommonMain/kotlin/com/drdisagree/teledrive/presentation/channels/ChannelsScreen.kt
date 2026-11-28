@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.drdisagree.teledrive.domain.model.DriveChannel
+import com.drdisagree.teledrive.domain.model.ExistingForum
 import com.drdisagree.teledrive.presentation.common.CollectSnackbarMessages
 import com.drdisagree.teledrive.presentation.common.Formatters
 import com.drdisagree.teledrive.presentation.common.add
@@ -93,11 +95,18 @@ import com.drdisagree.teledrive.resources.channels_creates_private_channel_accou
 import com.drdisagree.teledrive.resources.channels_delete_confirm_hint
 import com.drdisagree.teledrive.resources.channels_delete_message
 import com.drdisagree.teledrive.resources.channels_delete_telegram
+import com.drdisagree.teledrive.resources.channels_delete_group_telegram
+import com.drdisagree.teledrive.resources.channels_delete_group_message
 import com.drdisagree.teledrive.resources.channels_delete_title
 import com.drdisagree.teledrive.resources.channels_drive_actions
 import com.drdisagree.teledrive.resources.channels_drive_name
 import com.drdisagree.teledrive.resources.channels_look_drives
 import com.drdisagree.teledrive.resources.channels_new_drive
+import com.drdisagree.teledrive.resources.channels_use_existing_group
+import com.drdisagree.teledrive.resources.channels_select_existing_group_title
+import com.drdisagree.teledrive.resources.channels_existing_group_summary
+import com.drdisagree.teledrive.resources.channels_existing_group_no_results
+import com.drdisagree.teledrive.resources.channels_imported_group_label
 import com.drdisagree.teledrive.resources.channels_no_drives_yet
 import com.drdisagree.teledrive.resources.channels_topics_fix
 import com.drdisagree.teledrive.resources.channels_topics_off
@@ -123,10 +132,13 @@ fun ChannelsScreen(
 ) {
     val channels by viewModel.channels.collectAsStateWithLifecycle()
     val topics by viewModel.topics.collectAsStateWithLifecycle()
+    val availableForums by viewModel.availableForums.collectAsStateWithLifecycle()
     val working by viewModel.working.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showCreate by remember { mutableStateOf(false) }
+    var showDriveOptions by remember { mutableStateOf(false) }
+    var showForumPicker by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<DriveChannel?>(null) }
     var deleteTarget by remember { mutableStateOf<DriveChannel?>(null) }
 
@@ -144,6 +156,17 @@ fun ChannelsScreen(
                 viewModel.create(label)
             },
             onDismiss = { showCreate = false }
+        )
+    }
+
+    if (showForumPicker) {
+        ExistingForumPickerDialog(
+            forums = availableForums,
+            onSelect = { chatId ->
+                showForumPicker = false
+                viewModel.useExistingForum(chatId)
+            },
+            onDismiss = { showForumPicker = false }
         )
     }
 
@@ -200,16 +223,38 @@ fun ChannelsScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showCreate = true },
-                icon = {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = stringResource(Res.string.channels_new_drive)
+            Box {
+                ExtendedFloatingActionButton(
+                    onClick = { showDriveOptions = true },
+                    icon = {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = stringResource(Res.string.channels_new_drive)
+                        )
+                    },
+                    text = { Text(stringResource(Res.string.channels_new_drive)) }
+                )
+                DropdownMenu(
+                    expanded = showDriveOptions,
+                    onDismissRequest = { showDriveOptions = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.channels_new_drive)) },
+                        onClick = {
+                            showDriveOptions = false
+                            showCreate = true
+                        }
                     )
-                },
-                text = { Text(stringResource(Res.string.channels_new_drive)) }
-            )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.channels_use_existing_group)) },
+                        onClick = {
+                            showDriveOptions = false
+                            showForumPicker = true
+                            viewModel.findExistingForums()
+                        }
+                    )
+                }
+            }
         }
     ) { padding ->
         if (channels.isEmpty()) {
@@ -246,7 +291,8 @@ fun ChannelsScreen(
                     onOpen = { viewModel.switchTo(channel.chatId) },
                     onRename = { renameTarget = channel },
                     onDelete = { deleteTarget = channel },
-                    canDelete = channels.size > 1,
+                    canDelete = channels.size > 1 || channel.isImported,
+                    canEdit = true,
                     actionsFocusable = keyboard.current == index,
                     modifier = Modifier
                         .keyboardCollectionItem(keyboard, index)
@@ -273,6 +319,7 @@ private fun ChannelRow(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     canDelete: Boolean,
+    canEdit: Boolean,
     actionsFocusable: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -315,7 +362,9 @@ private fun ChannelRow(
                 text = channelSubtitle(
                     channel,
                     encrypted = channel.lockedFiles.takeIf { it > 0 && channel.fileCount == 0 }
-                        ?.let { pluralStringResource(Res.plurals.channels_encrypted_files, it, it) }
+                        ?.let { pluralStringResource(Res.plurals.channels_encrypted_files, it, it) },
+                    importedLabel = channel.isImported.takeIf { it }
+                        ?.let { stringResource(Res.string.channels_imported_group_label) }
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -378,13 +427,21 @@ private fun ChannelRow(
                     leadingIcon = {
                         Icon(Icons.Filled.DriveFileRenameOutline, contentDescription = null)
                     },
+                    enabled = canEdit,
                     onClick = {
                         showMenu = false
                         onRename()
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.channels_delete_telegram)) },
+                    text = {
+                        Text(
+                            stringResource(
+                                if (channel.isImported) Res.string.channels_delete_group_telegram
+                                else Res.string.channels_delete_telegram
+                            )
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                     enabled = canDelete,
                     onClick = {
@@ -397,7 +454,11 @@ private fun ChannelRow(
     }
 }
 
-private fun channelSubtitle(channel: DriveChannel, encrypted: String?): String = buildString {
+private fun channelSubtitle(
+    channel: DriveChannel,
+    encrypted: String?,
+    importedLabel: String?
+): String = buildString {
     val count = if (channel.isIndexed) channel.fileCount else channel.remoteFileCount
     if (encrypted != null) {
         append(encrypted)
@@ -420,6 +481,65 @@ private fun channelSubtitle(channel: DriveChannel, encrypted: String?): String =
             }
         )
     }
+    if (importedLabel != null) {
+        append(" · ")
+        append(importedLabel)
+    }
+}
+
+@Composable
+private fun ExistingForumPickerDialog(
+    forums: List<ExistingForum>,
+    onSelect: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.channels_select_existing_group_title)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(Res.string.channels_existing_group_summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                if (forums.isEmpty()) {
+                    Text(
+                        stringResource(Res.string.channels_existing_group_no_results),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        itemsIndexed(forums, key = { _, forum -> forum.chatId }) { _, forum ->
+                            TextButton(
+                                onClick = { onSelect(forum.chatId) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        forum.title,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        stringResource(Res.string.channels_imported_group_label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.common_cancel))
+            }
+        }
+    )
 }
 
 /**
@@ -442,11 +562,18 @@ private fun DeleteChannelDialog(
         text = {
             Column {
                 Text(
-                    text = stringResource(
-                        Res.string.channels_delete_message,
-                        channel.fileCount,
-                        Formatters.bytes(channel.storedBytes)
-                    ),
+                    text = if (channel.isImported) {
+                        stringResource(
+                            Res.string.channels_delete_group_message,
+                            channel.displayName
+                        )
+                    } else {
+                        stringResource(
+                            Res.string.channels_delete_message,
+                            channel.fileCount,
+                            Formatters.bytes(channel.storedBytes)
+                        )
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

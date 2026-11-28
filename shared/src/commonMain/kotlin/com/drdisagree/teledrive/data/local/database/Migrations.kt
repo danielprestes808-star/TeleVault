@@ -24,6 +24,14 @@ val MIGRATION_19_20 = object : Migration(19, 20) {
     }
 }
 
+val MIGRATION_20_21 = object : Migration(20, 21) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "ALTER TABLE `storage_channels` ADD COLUMN `isImported` INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}
+
 val MIGRATION_17_18 = object : Migration(17, 18) {
     override fun migrate(connection: SQLiteConnection) {
         connection.execSQL("ALTER TABLE `folders` ADD COLUMN `topicId` INTEGER")
@@ -343,5 +351,6 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_16_17,
     MIGRATION_17_18,
     MIGRATION_18_19,
-    MIGRATION_19_20
+    MIGRATION_19_20,
+    MIGRATION_20_21
 )

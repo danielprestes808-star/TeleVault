@@ -644,6 +644,45 @@ class BackupRepositoryImpl(
             .getOrDefault(emptyList())
             .sortedBy { it.name.lowercase() }
 
+    override suspend fun prepareGalleryTopics(chatId: Long): AppResult<Int> =
+        withContext(dispatchers.io) {
+            if (!channelRepository.supportsTopics(chatId)) {
+                return@withContext AppResult.Failure(
+                    AppError.UnsupportedOperation(
+                        "Choose a Telegram supergroup with Topics enabled."
+                    )
+                )
+            }
+            val albums = runCatching { albumSource.albums() }
+                .onFailure { SafeLog.w(TAG, "Could not read gallery albums", it) }
+                .getOrElse {
+                    return@withContext AppResult.Failure(AppError.PermissionDenied())
+                }
+            var linked = 0
+            for (album in albums) {
+                val root = folderDao.allFolders(chatId).firstOrNull {
+                    it.parentId == null && it.name.equals(album.name, ignoreCase = true)
+                }
+                val folderId = root?.id ?: when (
+                    val created = fileRepository.createFolder(parentId = null, name = album.name)
+                ) {
+                    is AppResult.Success -> created.value.id
+                    is AppResult.Failure -> {
+                        SafeLog.w(TAG, "Could not create album folder ${album.name}")
+                        continue
+                    }
+                }
+                if (folderDao.byId(folderId)?.topicId != null ||
+                    fileRepository.ensureFolderTopic(folderId) != null
+                ) linked++
+            }
+            if (linked < albums.size) {
+                AppResult.Failure(AppError.ForumTopicSetupIncomplete(linked, albums.size))
+            } else {
+                AppResult.Success(linked)
+            }
+        }
+
     private suspend fun setTransfers(sessionId: String, from: TransferState, to: TransferState) {
         for (transfer in transferDao.bySession(sessionId)) {
             if (transfer.state == from) {

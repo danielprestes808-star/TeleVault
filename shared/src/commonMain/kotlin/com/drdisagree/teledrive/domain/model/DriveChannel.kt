@@ -8,6 +8,7 @@ data class DriveChannel(
     val storedBytes: Long,
     val backupFolders: Set<String>,
     val backupAllStorage: Boolean = true,
+    val isImported: Boolean = false,
     val photoPath: String?,
     val isActive: Boolean,
     val isIndexed: Boolean,
@@ -17,10 +18,10 @@ data class DriveChannel(
 
     /** The part the user chose, empty for a drive that was never named. */
     val label: String
-        get() = title.removePrefix(DRIVE_PREFIX).trim()
+        get() = if (isImported) title.trim() else title.removePrefix(DRIVE_PREFIX).trim()
 
     val displayName: String
-        get() = label.ifEmpty { DRIVE_PREFIX }
+        get() = if (isImported) title else label.ifEmpty { DRIVE_PREFIX }
 
     companion object {
         const val DRIVE_PREFIX = "TeleDrive"

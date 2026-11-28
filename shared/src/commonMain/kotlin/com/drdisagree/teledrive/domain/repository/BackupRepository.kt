@@ -30,4 +30,7 @@ interface BackupRepository {
 
     /** Albums the device gallery reports; the drive creates one folder and topic for each. */
     suspend fun galleryAlbums(): List<MediaAlbum>
+
+    /** Creates local album folders and their Telegram topics without uploading media. */
+    suspend fun prepareGalleryTopics(chatId: Long): AppResult<Int>
 }

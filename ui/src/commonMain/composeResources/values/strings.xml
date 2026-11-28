@@ -138,6 +138,14 @@
     <string name="common_selection_count">%1$d selected</string>
     <string name="common_share">Share</string>
     <string name="common_storage_channels">Storage channels</string>
+    <string name="channels_use_existing_group">Use an existing supergroup</string>
+    <string name="channels_select_existing_group_title">Choose a forum supergroup</string>
+    <string name="channels_existing_group_summary">TeleVault will use this group for backups and create a topic for each gallery album. It will not upload photos during setup.</string>
+    <string name="channels_existing_group_no_results">No forum supergroups found. Join a group with Topics enabled, then try again.</string>
+    <string name="channels_imported_group_label">Existing Telegram group</string>
+    <string name="channels_loading_existing_groups">Looking for forum groups</string>
+    <string name="channels_existing_group_ready">%1$s is ready. %2$d gallery albums are organized into topics.</string>
+    <string name="error_forum_topics_incomplete">Topics are ready for %1$d of %2$d albums. Check that TeleVault can manage topics in this group.</string>
     <string name="common_try_again">Try again</string>
     <string name="common_upload">Upload</string>
 
@@ -601,6 +609,8 @@
     <string name="channels_delete_confirm_hint">Type %1$s to confirm</string>
     <string name="channels_delete_message">The channel and all %1$d files in it (%2$s) are deleted from Telegram for good. This cannot be undone.</string>
     <string name="channels_delete_telegram">Delete from Telegram</string>
+    <string name="channels_delete_group_telegram">Delete entire supergroup</string>
+    <string name="channels_delete_group_message">This permanently deletes the Telegram supergroup %1$s, its topics, messages, and members for everyone. This cannot be undone.</string>
     <string name="channels_delete_title">Delete %1$s?</string>
     <string name="channels_deleting">Deleting channel</string>
     <string name="channels_drive_actions">Drive actions</string>

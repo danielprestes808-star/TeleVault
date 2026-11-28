@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.domain.repository
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.domain.model.AlbumPolicy
 import com.drdisagree.teledrive.domain.model.DriveChannel
+import com.drdisagree.teledrive.domain.model.ExistingForum
 import kotlinx.coroutines.flow.Flow
 
 interface ChannelRepository {
@@ -19,6 +20,11 @@ interface ChannelRepository {
     suspend fun pruneDeleted(): AppResult<Int>
 
     suspend fun create(label: String): AppResult<DriveChannel>
+
+    suspend fun listAvailableForums(): AppResult<List<ExistingForum>>
+
+    /** Registers a forum as an external drive; the app must never rename or delete that chat. */
+    suspend fun useExistingForum(chatId: Long): AppResult<DriveChannel>
 
     /** [index] false lets onboarding defer indexing to the pass it runs at the end of setup. */
     suspend fun switchTo(chatId: Long, index: Boolean = true): AppResult<Unit>

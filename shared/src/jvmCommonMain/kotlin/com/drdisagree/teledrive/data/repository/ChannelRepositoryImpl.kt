@@ -10,6 +10,7 @@ import com.drdisagree.teledrive.data.local.dao.StorageChannelDao
 import com.drdisagree.teledrive.data.local.entity.StorageChannelEntity
 import com.drdisagree.teledrive.domain.model.AlbumPolicy
 import com.drdisagree.teledrive.domain.model.DriveChannel
+import com.drdisagree.teledrive.domain.model.ExistingForum
 import com.drdisagree.teledrive.domain.repository.ChannelRepository
 import com.drdisagree.teledrive.domain.repository.ExclusionRepository
 import com.drdisagree.teledrive.domain.repository.SettingsRepository
@@ -158,6 +159,45 @@ class ChannelRepositoryImpl(
         AppResult.Success(channelDao.byId(created.chatId)!!.toDomain(activeId = null))
     }
 
+    override suspend fun listAvailableForums(): AppResult<List<ExistingForum>> = runTelegram {
+        val registered = channelDao.all().mapTo(mutableSetOf()) { it.chatId }
+        AppResult.Success(
+            telegramClient.listForumSupergroups()
+                .asSequence()
+                .filterNot { it.chatId in registered }
+                .map { ExistingForum(it.chatId, it.title) }
+                .toList()
+        )
+    }
+
+    override suspend fun useExistingForum(chatId: Long): AppResult<DriveChannel> = runTelegram {
+        val forum = telegramClient.getForumSupergroup(chatId)
+        if (!forum.isForum) {
+            return@runTelegram AppResult.Failure(
+                AppError.UnsupportedOperation("Choose a Telegram supergroup with Topics enabled.")
+            )
+        }
+        var channel = channelDao.byId(chatId)
+        if (channel == null) {
+            val now = System.currentTimeMillis()
+            channelDao.upsert(
+                StorageChannelEntity(
+                    chatId = forum.chatId,
+                    title = forum.title,
+                    photoPath = forum.photoPath,
+                    isImported = true,
+                    addedAt = now,
+                    lastOpenedAt = 0
+                )
+            )
+            seedDefaultsOnce(chatId)
+            channel = channelDao.byId(chatId)
+        }
+        AppResult.Success(
+            channel!!.toDomain(settingsRepository.preferences.first().storageChatId)
+        )
+    }
+
     override suspend fun switchTo(chatId: Long, index: Boolean): AppResult<Unit> {
         val current = settingsRepository.preferences.first().storageChatId
         if (current == chatId) return AppResult.Success(Unit)
@@ -182,13 +222,17 @@ class ChannelRepositoryImpl(
     }
 
     override suspend fun rename(chatId: Long, label: String): AppResult<Unit> = runTelegram {
-        val title = telegramClient.renameStorageChannel(chatId, label)
+        val title = if (channelDao.byId(chatId)?.isImported == true) {
+            telegramClient.renameForumSupergroup(chatId, label.trim())
+        } else {
+            telegramClient.renameStorageChannel(chatId, label)
+        }
         channelDao.setTitle(chatId, title)
         AppResult.Success(Unit)
     }
 
     override suspend fun deleteRemotely(chatId: Long): AppResult<Unit> {
-        if (channelDao.all().size <= 1) {
+        if (channelDao.all().size <= 1 && channelDao.byId(chatId)?.isImported != true) {
             return AppResult.Failure(AppError.LastDriveRemaining)
         }
         return deleteConfirmed(chatId)
@@ -292,6 +336,7 @@ class ChannelRepositoryImpl(
         storedBytes = channelDao.storedBytes(chatId),
         backupFolders = backupFolders.toFolderSet(),
         backupAllStorage = backupAllStorage,
+        isImported = isImported,
         photoPath = photoPath?.takeIf { File(it).exists() },
         isActive = chatId == activeId,
         isIndexed = lastOpenedAt > 0 || channelDao.fileCount(chatId) > 0,

@@ -11,6 +11,7 @@ data class StorageChannelEntity(
     val title: String,
     val backupFolders: String = "",
     @ColumnInfo(defaultValue = "1") val backupAllStorage: Boolean = true,
+    @ColumnInfo(defaultValue = "0") val isImported: Boolean = false,
     /** JSON of album name -> policy; empty keeps every album on. */
     val albumSettings: String = "",
     val photoPath: String? = null,

@@ -138,6 +138,14 @@
     <string name="common_selection_count">%1$d selecionados</string>
     <string name="common_share">Compartilhar</string>
     <string name="common_storage_channels">Canais de armazenamento</string>
+    <string name="channels_use_existing_group">Usar um supergrupo existente</string>
+    <string name="channels_select_existing_group_title">Escolha um supergrupo com tópicos</string>
+    <string name="channels_existing_group_summary">O TeleVault usará este grupo para os backups e criará um tópico para cada álbum da galeria. As fotos não serão enviadas durante a configuração.</string>
+    <string name="channels_existing_group_no_results">Nenhum supergrupo com tópicos foi encontrado. Entre em um grupo com Tópicos ativados e tente novamente.</string>
+    <string name="channels_imported_group_label">Grupo existente do Telegram</string>
+    <string name="channels_loading_existing_groups">Procurando grupos com tópicos</string>
+    <string name="channels_existing_group_ready">%1$s está pronto. %2$d álbuns da galeria foram organizados em tópicos.</string>
+    <string name="error_forum_topics_incomplete">Os tópicos estão prontos para %1$d de %2$d álbuns. Confirme se o TeleVault pode gerenciar tópicos neste grupo.</string>
     <string name="common_try_again">Tentar novamente</string>
     <string name="common_upload">Enviar</string>
 
@@ -601,6 +609,8 @@
     <string name="channels_delete_confirm_hint">Digite %1$s para confirmar</string>
     <string name="channels_delete_message">O canal e todos os %1$d arquivos nele (%2$s) serão excluídos definitivamente do Telegram. Esta ação não pode ser desfeita.</string>
     <string name="channels_delete_telegram">Excluir do Telegram</string>
+    <string name="channels_delete_group_telegram">Excluir supergrupo inteiro</string>
+    <string name="channels_delete_group_message">O supergrupo %1$s, seus tópicos, mensagens e membros serão removidos permanentemente do Telegram para todos. Esta ação não pode ser desfeita.</string>
     <string name="channels_delete_title">Excluir %1$s?</string>
     <string name="channels_deleting">Excluindo canal</string>
     <string name="channels_drive_actions">Ações do drive</string>

@@ -6,15 +6,19 @@ import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.app_drive_recreated
 import com.drdisagree.teledrive.resources.channels_creating_drive
 import com.drdisagree.teledrive.resources.channels_creating_topics
+import com.drdisagree.teledrive.resources.channels_loading_existing_groups
 import com.drdisagree.teledrive.resources.channels_deleting
 import com.drdisagree.teledrive.resources.channels_looking_for_drives
 import com.drdisagree.teledrive.resources.channels_opening_drive
 import com.drdisagree.teledrive.resources.channels_removed_missing
 import com.drdisagree.teledrive.resources.channels_renaming
 import com.drdisagree.teledrive.resources.channels_topics_created
+import com.drdisagree.teledrive.resources.channels_existing_group_ready
 import com.drdisagree.teledrive.resources.message_created_drive
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.domain.model.DriveChannel
+import com.drdisagree.teledrive.domain.model.ExistingForum
+import com.drdisagree.teledrive.domain.repository.BackupRepository
 import com.drdisagree.teledrive.domain.repository.ChannelRepository
 import com.drdisagree.teledrive.presentation.common.UiText
 import com.drdisagree.teledrive.presentation.common.toUiText
@@ -28,7 +32,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ChannelsViewModel(
-    private val channelRepository: ChannelRepository
+    private val channelRepository: ChannelRepository,
+    private val backupRepository: BackupRepository
 ) : ViewModel() {
 
     val channels: StateFlow<List<DriveChannel>> = channelRepository.observeChannels()
@@ -43,6 +48,9 @@ class ChannelsViewModel(
     /** chatId -> forum drive, so the list can say whether folders become topics. */
     private val _topics = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
     val topics: StateFlow<Map<Long, Boolean>> = _topics.asStateFlow()
+
+    private val _availableForums = MutableStateFlow<List<ExistingForum>>(emptyList())
+    val availableForums: StateFlow<List<ExistingForum>> = _availableForums.asStateFlow()
 
     init {
         refresh()
@@ -87,6 +95,47 @@ class ChannelsViewModel(
             }
 
             is AppResult.Failure -> result
+        }
+    }
+
+    fun findExistingForums() = run(
+        UiText.Resource(Res.string.channels_loading_existing_groups)
+    ) {
+        when (val result = channelRepository.listAvailableForums()) {
+            is AppResult.Success -> {
+                _availableForums.value = result.value
+                result
+            }
+            is AppResult.Failure -> result
+        }
+    }
+
+    fun useExistingForum(chatId: Long) = run(
+        UiText.Resource(Res.string.channels_creating_topics)
+    ) {
+        when (val result = channelRepository.useExistingForum(chatId)) {
+            is AppResult.Failure -> result
+            is AppResult.Success -> {
+                val group = result.value
+                when (val switched = channelRepository.switchTo(chatId, index = false)) {
+                    is AppResult.Failure -> switched
+                    is AppResult.Success -> when (
+                        val prepared = backupRepository.prepareGalleryTopics(chatId)
+                    ) {
+                        is AppResult.Failure -> prepared
+                        is AppResult.Success -> {
+                            _messages.tryEmit(
+                                UiText.Resource(
+                                    Res.string.channels_existing_group_ready,
+                                    group.displayName,
+                                    prepared.value
+                                )
+                            )
+                            AppResult.Success(Unit)
+                        }
+                    }
+                }
+            }
         }
     }
 
