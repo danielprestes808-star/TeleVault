@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -79,6 +81,7 @@ import com.drdisagree.teledrive.resources.settings_gallery_albums_title
 import com.drdisagree.teledrive.resources.settings_duplicates_found
 import com.drdisagree.teledrive.resources.settings_duplicates_none
 import com.drdisagree.teledrive.resources.settings_duplicates_remove_action
+import com.drdisagree.teledrive.resources.settings_duplicates_removing
 import com.drdisagree.teledrive.resources.settings_duplicates_scanning
 import com.drdisagree.teledrive.resources.settings_duplicates_subtitle
 import com.drdisagree.teledrive.resources.settings_remove_duplicates
@@ -1226,7 +1229,34 @@ private fun AdvancedSection(
     val prefs = state.preferences
     val duplicates by viewModel.duplicates.collectAsStateWithLifecycle()
     val duplicatesWorking by viewModel.duplicatesWorking.collectAsStateWithLifecycle()
+    val duplicatesProgress by viewModel.duplicatesProgress.collectAsStateWithLifecycle()
     var showDuplicates by remember { mutableStateOf(false) }
+
+    duplicatesProgress?.let { progress ->
+        val fraction = if (progress.total > 0) {
+            progress.done.toFloat() / progress.total
+        } else {
+            0f
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(
+                        Res.string.settings_duplicates_removing,
+                        progress.done,
+                        progress.total
+                    ),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
 
     if (showDuplicates) {
         val report = duplicates

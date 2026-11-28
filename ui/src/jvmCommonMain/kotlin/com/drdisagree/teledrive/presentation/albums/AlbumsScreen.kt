@@ -22,6 +22,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -41,8 +42,12 @@ import coil3.compose.AsyncImage
 import com.drdisagree.teledrive.presentation.components.liftedTopAppBarColors
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.albums_backup_switch
+import com.drdisagree.teledrive.resources.albums_complete
+import com.drdisagree.teledrive.resources.albums_eta
 import com.drdisagree.teledrive.resources.albums_empty
 import com.drdisagree.teledrive.resources.albums_item_count
+import com.drdisagree.teledrive.resources.albums_progress
+import com.drdisagree.teledrive.resources.albums_progress_bytes
 import com.drdisagree.teledrive.resources.albums_subtitle
 import com.drdisagree.teledrive.resources.albums_title
 import com.drdisagree.teledrive.resources.albums_wifi_only
@@ -128,6 +133,38 @@ fun AlbumsScreen(
 }
 
 @Composable
+private fun progressLabel(row: AlbumRow): String {
+    val counts = stringResource(Res.string.albums_progress, row.uploadedCount, row.itemCount)
+    if (row.isComplete) return counts + " · " + stringResource(Res.string.albums_complete)
+    val bytes = stringResource(
+        Res.string.albums_progress_bytes,
+        formatBytes(row.uploadedBytes),
+        formatBytes(row.totalBytes)
+    )
+    val eta = row.etaSeconds?.let { seconds ->
+        " · " + stringResource(Res.string.albums_eta, formatDuration(seconds))
+    }.orEmpty()
+    return "$counts · $bytes$eta"
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1024L * 1024 * 1024 ->
+        ((bytes / (1024.0 * 1024 * 1024)) * 10).toLong().let { "${it / 10}.${it % 10} GB" }
+
+    bytes >= 1024L * 1024 ->
+        ((bytes / (1024.0 * 1024)) * 10).toLong().let { "${it / 10}.${it % 10} MB" }
+
+    bytes >= 1024 -> "${bytes / 1024} KB"
+    else -> "$bytes B"
+}
+
+private fun formatDuration(seconds: Long): String = when {
+    seconds >= 3600 -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
+    seconds >= 60 -> "${seconds / 60} min"
+    else -> "${seconds.coerceAtLeast(1)} s"
+}
+
+@Composable
 private fun AlbumRowItem(
     row: AlbumRow,
     onEnabledChange: (Boolean) -> Unit,
@@ -168,6 +205,21 @@ private fun AlbumRowItem(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (row.itemCount > 0) {
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { row.progress },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = progressLabel(row),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(4.dp))

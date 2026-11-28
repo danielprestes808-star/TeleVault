@@ -2,8 +2,11 @@ package com.drdisagree.teledrive.core.dedupe
 
 import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.telegram.TelegramClient
+import com.drdisagree.teledrive.data.local.dao.BackupDao
 import com.drdisagree.teledrive.data.local.dao.FileDao
+import com.drdisagree.teledrive.data.local.entity.BackupRecordEntity
 import com.drdisagree.teledrive.data.local.entity.FileEntity
+import java.util.UUID
 
 /** One hash with more than one live copy; [keep] is the oldest message of the group. */
 data class DuplicateGroup(
@@ -13,6 +16,13 @@ data class DuplicateGroup(
     val duplicates: List<FileEntity>
 ) {
     val wastedBytes: Long get() = sizeBytes * duplicates.size
+}
+
+data class DuplicateRemoval(
+    val removed: Int,
+    val failed: Int
+) {
+    val isEmpty: Boolean get() = removed == 0 && failed == 0
 }
 
 data class DuplicateReport(
@@ -34,7 +44,8 @@ data class DuplicateReport(
  */
 class DuplicateCleaner(
     private val telegramClient: TelegramClient,
-    private val fileDao: FileDao
+    private val fileDao: FileDao,
+    private val backupDao: BackupDao
 ) {
 
     suspend fun find(chatId: Long): DuplicateReport {
@@ -45,24 +56,70 @@ class DuplicateCleaner(
         )
     }
 
-    /** Deletes the duplicates remotely and then locally, returning how many copies went away. */
-    suspend fun remove(chatId: Long, groups: List<DuplicateGroup>): Int {
+    /**
+     * Deletes the duplicates from Telegram and from the index, reporting each copy as it goes.
+     *
+     * The local file stays on the phone, so a record pointing at the kept copy is written first:
+     * without it the next scan would see an unknown file and upload it again.
+     */
+    suspend fun remove(
+        chatId: Long,
+        groups: List<DuplicateGroup>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
+    ): DuplicateRemoval {
+        val total = groups.sumOf { it.duplicates.size }
         var removed = 0
+        var failed = 0
+        var done = 0
         for (group in groups) {
             for (duplicate in group.duplicates) {
-                val messageId = duplicate.messageId ?: continue
+                done++
+                val messageId = duplicate.messageId
+                if (messageId == null) {
+                    failed++
+                    onProgress(done, total)
+                    continue
+                }
                 val deleted = runCatching {
                     telegramClient.deleteMessages(chatId, listOf(messageId))
                 }.onFailure {
                     SafeLog.w(TAG, "Could not delete ${duplicate.name}", it)
                 }.isSuccess
-                if (!deleted) continue
+                if (!deleted) {
+                    failed++
+                    onProgress(done, total)
+                    continue
+                }
+                keepRecordOf(duplicate, group, chatId)
                 fileDao.deleteByIds(listOf(duplicate.id))
                 removed++
+                onProgress(done, total)
             }
         }
-        SafeLog.d(TAG, "Removed $removed duplicate copies in $chatId")
-        return removed
+        SafeLog.d(TAG, "Removed $removed duplicate copies in $chatId, $failed failed")
+        return DuplicateRemoval(removed = removed, failed = failed)
+    }
+
+    private suspend fun keepRecordOf(
+        duplicate: FileEntity,
+        group: DuplicateGroup,
+        chatId: Long
+    ) {
+        val path = duplicate.localPath ?: return
+        runCatching {
+            backupDao.upsertRecord(
+                BackupRecordEntity(
+                    id = UUID.randomUUID().toString(),
+                    sourcePath = path,
+                    fileId = group.keep.id,
+                    sizeBytes = duplicate.sizeBytes,
+                    modifiedAt = duplicate.modifiedAt,
+                    contentHash = group.contentHash,
+                    backedUpAt = System.currentTimeMillis(),
+                    chatId = chatId
+                )
+            )
+        }.onFailure { SafeLog.w(TAG, "Could not keep the record of $path", it) }
     }
 
     private companion object {

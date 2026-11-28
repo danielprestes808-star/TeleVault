@@ -113,10 +113,16 @@ class AppViewModel(
             .launchIn(viewModelScope)
     }
 
-    /** Folders live with the active drive, so the check has to ask the channel. */
+    /**
+     * Folders live with the active drive, so the check has to ask the channel.
+     *
+     * Only the very first launch scans on open: the scan is already incremental, but walking the
+     * whole storage every time the app starts is work the schedulers and the media watcher cover.
+     */
     private suspend fun catchUpBackup() {
         val chatId = settingsRepository.preferences.first().storageChatId ?: return
         if (channelRepository.backupFolders(chatId).isEmpty()) return
+        if (backupRepository.observeLastBackupAt().first() != null) return
         backupRepository.startBackup(BackupTrigger.SCHEDULED)
     }
 

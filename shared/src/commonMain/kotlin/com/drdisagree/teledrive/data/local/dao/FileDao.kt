@@ -455,6 +455,19 @@ interface FileDao {
     )
     fun observeReclaimableBytes(chatId: Long?): Flow<Long>
 
+    /** Uploaded files of one folder, which is how an album reports its own progress. */
+    @Query(
+        """SELECT COUNT(*) FROM files
+            WHERE folderId = :folderId AND messageId IS NOT NULL AND trashedAt IS NULL"""
+    )
+    suspend fun uploadedCountInFolder(folderId: String): Int
+
+    @Query(
+        """SELECT COALESCE(SUM(sizeBytes), 0) FROM files
+            WHERE folderId = :folderId AND messageId IS NOT NULL AND trashedAt IS NULL"""
+    )
+    suspend fun uploadedBytesInFolder(folderId: String): Long
+
     @Query(
         """WITH RECURSIVE offline_folders(id) AS (
                SELECT id FROM folders WHERE isAvailableOffline = 1

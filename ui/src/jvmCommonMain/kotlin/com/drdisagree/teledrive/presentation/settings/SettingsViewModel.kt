@@ -45,6 +45,7 @@ import com.drdisagree.teledrive.resources.message_wrong_passphrase
 import com.drdisagree.teledrive.resources.rebuild_locked_files
 import com.drdisagree.teledrive.resources.settings_debug_log_empty
 import com.drdisagree.teledrive.resources.settings_duplicates_removed
+import com.drdisagree.teledrive.resources.settings_duplicates_removed_partial
 import com.drdisagree.teledrive.resources.settings_free_up_none
 import com.drdisagree.teledrive.resources.settings_nothing_to_remove
 import kotlinx.coroutines.Dispatchers
@@ -105,6 +106,9 @@ class SettingsViewModel(
 
     private val _duplicatesWorking = MutableStateFlow(false)
     val duplicatesWorking: StateFlow<Boolean> = _duplicatesWorking.asStateFlow()
+
+    private val _duplicatesProgress = MutableStateFlow<DuplicateProgress?>(null)
+    val duplicatesProgress: StateFlow<DuplicateProgress?> = _duplicatesProgress.asStateFlow()
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.preferences,
@@ -197,12 +201,29 @@ class SettingsViewModel(
         viewModelScope.launch {
             val chatId = settingsRepository.preferences.first().storageChatId ?: return@launch
             _duplicatesWorking.value = true
-            val removed = runCatching { duplicateCleaner.remove(chatId, groups) }
+            val total = groups.sumOf { it.duplicates.size }
+            _duplicatesProgress.value = DuplicateProgress(done = 0, total = total)
+            val removal = runCatching {
+                duplicateCleaner.remove(chatId, groups) { done, count ->
+                    _duplicatesProgress.value = DuplicateProgress(done = done, total = count)
+                }
+            }
                 .onFailure { SafeLog.w(TAG, "Could not remove duplicates", it) }
-                .getOrDefault(0)
+                .getOrNull()
+            _duplicatesProgress.value = null
             _duplicates.value = runCatching { duplicateCleaner.find(chatId) }.getOrNull()
             _duplicatesWorking.value = false
-            _messages.tryEmit(UiText.Resource(Res.string.settings_duplicates_removed, removed))
+            _messages.tryEmit(
+                if (removal != null && removal.failed > 0) {
+                    UiText.Resource(
+                        Res.string.settings_duplicates_removed_partial,
+                        removal.removed,
+                        removal.failed
+                    )
+                } else {
+                    UiText.Resource(Res.string.settings_duplicates_removed, removal?.removed ?: 0)
+                }
+            )
         }
     }
 
@@ -467,6 +488,8 @@ class SettingsViewModel(
             }
         }
     }
+
+    data class DuplicateProgress(val done: Int, val total: Int)
 
     private companion object {
         const val TAG = "SettingsViewModel"
