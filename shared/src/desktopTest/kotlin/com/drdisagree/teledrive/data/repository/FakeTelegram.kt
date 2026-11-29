@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.data.repository
 
+import com.drdisagree.teledrive.core.telegram.ForumTopic
 import com.drdisagree.teledrive.core.telegram.MessageChange
 import com.drdisagree.teledrive.core.telegram.RemoteDocument
 import com.drdisagree.teledrive.core.telegram.RemoteDocumentPage
@@ -24,7 +25,10 @@ internal class FakeTelegram : TelegramClient by unused() {
     val changes = MutableSharedFlow<MessageChange>(extraBufferCapacity = 1_000)
     var openedChats = 0
     var closedChats = 0
+    var forum = false
+    var forumTopics: List<ForumTopic> = emptyList()
     private var nextMessageId = 2_000_000L
+    private var nextTopicId = 1
     var uploadDateSeconds = 100
     var onFetch: suspend (fromMessageId: Long) -> Unit = {}
     private val stateFiles = mutableListOf<File>()
@@ -73,6 +77,16 @@ internal class FakeTelegram : TelegramClient by unused() {
     }
 
     override suspend fun ensureStorageChat(knownChatId: Long?): Long = TEST_CHAT
+
+    override suspend fun isForum(chatId: Long): Boolean = forum
+
+    override suspend fun listForumTopics(chatId: Long): List<ForumTopic> = forumTopics
+
+    override suspend fun createForumTopic(chatId: Long, name: String): ForumTopic {
+        val topic = ForumTopic(chatId, nextTopicId++, name)
+        forumTopics = forumTopics + topic
+        return topic
+    }
 
     override suspend fun fetchDocuments(
         chatId: Long,

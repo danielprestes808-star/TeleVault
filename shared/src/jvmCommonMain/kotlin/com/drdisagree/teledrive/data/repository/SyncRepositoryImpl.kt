@@ -18,6 +18,7 @@ import com.drdisagree.teledrive.data.local.database.TeleDriveDatabase
 import com.drdisagree.teledrive.data.local.database.inImmediateTransaction
 import com.drdisagree.teledrive.data.local.entity.FileEntity
 import com.drdisagree.teledrive.data.local.entity.FilePartEntity
+import com.drdisagree.teledrive.data.local.entity.FolderEntity
 import com.drdisagree.teledrive.data.remote.telegram.ExtraFields
 import com.drdisagree.teledrive.data.remote.telegram.IndexSnapshotFile
 import com.drdisagree.teledrive.data.remote.telegram.ManifestCodec
@@ -30,6 +31,7 @@ import com.drdisagree.teledrive.domain.repository.SyncRepository
 import com.drdisagree.teledrive.domain.repository.SyncStats
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -102,37 +104,76 @@ class SyncRepositoryImpl(
      */
     private suspend fun ensureFolderTopics(chatId: Long? = null): Int {
         val channelId = chatId ?: activeChannel.id() ?: return 0
-        // Reported, not enforced: the probe can lag right after a drive is created, and creating a
-        // topic already fails harmlessly on a chat that is not a forum.
-        val forum = runCatching { telegramClient.isForum(channelId) }.getOrDefault(false)
-        val folders = folderDao.childrenOf(null, channelId).filter { it.trashedAt == null }
-        if (folders.isEmpty()) {
-            SafeLog.d(TAG, "Topic repair: no root folders in $channelId, isForum=$forum")
+        val forum = try {
+            telegramClient.isForum(channelId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            SafeLog.w(TAG, "Could not check whether $channelId is a forum", e)
             return 0
         }
-        val existing = runCatching { telegramClient.listForumTopics(channelId) }
-            .onFailure {
-                SafeLog.w(TAG, "Could not list topics of $channelId (isForum=$forum)", it)
-            }
-            .getOrDefault(emptyList())
-        val byName = existing.associateBy { it.name.trim().lowercase() }
+        if (!forum) return 0
+
+        val folders = folderDao.childrenOf(null, channelId).filter { it.trashedAt == null }
+        val existing = try {
+            telegramClient.listForumTopics(channelId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            SafeLog.w(TAG, "Could not list topics of $channelId", e)
+            return 0
+        }
+        val roots = folders.toMutableList()
         var linked = 0
-        for (folder in folders) {
-            if (folder.topicId != null) continue
-            val topicId = byName[folder.name.trim().lowercase()]?.topicId
-                ?: runCatching { telegramClient.createForumTopic(channelId, folder.name).topicId }
-                    .onFailure {
-                        SafeLog.w(TAG, "Could not create a topic for folder ${folder.id}", it)
+
+        for (topic in existing.filterNot { it.isGeneral }) {
+            var folder = folderDao.byTopic(channelId, topic.topicId)
+                ?: roots.firstOrNull {
+                    it.topicId == null && it.name.equals(topic.name, ignoreCase = true)
+                }
+                ?: run {
+                    val now = System.currentTimeMillis()
+                    FolderEntity(
+                        id = UUID.randomUUID().toString(),
+                        chatId = channelId,
+                        parentId = null,
+                        name = topic.name,
+                        topicId = topic.topicId,
+                        createdAt = now,
+                        modifiedAt = now
+                    ).also {
+                        folderDao.upsert(it)
+                        roots += it
+                        linked++
+                        SafeLog.d(TAG, "Imported forum topic ${topic.topicId} as folder ${it.id}")
                     }
-                    .getOrNull()
-            if (topicId != null) {
-                folderDao.setTopicId(folder.id, topicId)
+                }
+
+            if (folder.topicId != topic.topicId) {
+                folderDao.setTopicId(folder.id, topic.topicId)
+                folder = folder.copy(topicId = topic.topicId)
                 linked++
             }
+            val rootIndex = roots.indexOfFirst { it.id == folder.id }
+            if (rootIndex >= 0) roots[rootIndex] = folder
+        }
+
+        for (folder in roots) {
+            if (folder.topicId != null) continue
+            val topic = try {
+                telegramClient.createForumTopic(channelId, folder.name)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SafeLog.w(TAG, "Could not create a topic for folder ${folder.id}", e)
+                continue
+            }
+            folderDao.setTopicId(folder.id, topic.topicId)
+            linked++
         }
         SafeLog.d(
             TAG,
-            "Topic repair on $channelId: isForum=$forum, folders=${folders.size}, " +
+            "Topic repair on $channelId: folders=${roots.size}, " +
                     "existing=${existing.size}, linked=$linked"
         )
         return linked
@@ -155,8 +196,13 @@ class SyncRepositoryImpl(
                         lastFullSyncAt = System.currentTimeMillis()
                     }
                     if (result is AppResult.Success) {
-                        runCatching { ensureFolderTopics() }
-                            .onFailure { SafeLog.w(TAG, "Folder topic backfill failed", it) }
+                        try {
+                            ensureFolderTopics()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            SafeLog.w(TAG, "Folder topic backfill failed", e)
+                        }
                     }
                 }
             } catch (e: TelegramException) {
@@ -195,6 +241,18 @@ class SyncRepositoryImpl(
             folderMerger.mergeDuplicates(chatId)
             if (folderDao.pendingPublishCount() > 0) publishScheduler.kick()
             if (fileDao.fileCount(chatId) == 0) fromSnapshot = applySnapshot(chatId, quiet)
+        }
+        val linkedTopics = try {
+            ensureFolderTopics(chatId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            SafeLog.w(TAG, "Forum topic import failed", e)
+            0
+        }
+        if (incremental && linkedTopics > 0) {
+            SafeLog.d(TAG, "Forum topics changed; rebuilding the index to place existing media")
+            return doSync(incremental = false, quiet = quiet)
         }
 
         val pendingDeletes = pendingDeleteDao.messageIdsIn(chatId).toSet()
@@ -553,6 +611,7 @@ class SyncRepositoryImpl(
                 local.folderId ?: local.preTrashFolderId
 
             manifest == null -> existing?.folderId
+                ?: document.topicId?.let { folderDao.byTopic(document.chatId, it)?.id }
             laterPart -> manifest.folderId?.takeIf {
                 folderPathResolver.exists(it, document.chatId)
             }
