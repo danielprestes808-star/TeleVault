@@ -11,10 +11,12 @@ import it.tdlight.ExceptionHandler
 import it.tdlight.Init
 import it.tdlight.UpdatesHandler
 import it.tdlight.jni.TdApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -75,6 +78,9 @@ class DesktopTelegramClient(
     @Volatile
     private var databaseDropped = false
     private var clientGeneration = 0
+    @Volatile
+    private var lastSuccessfulRequestAt = 0L
+    private var connectionMonitor: Job? = null
 
     private val _authState = MutableStateFlow<TelegramAuthState>(TelegramAuthState.Uninitialized)
     override val authState: StateFlow<TelegramAuthState> = _authState.asStateFlow()
@@ -101,6 +107,29 @@ class DesktopTelegramClient(
                 _authState.value = TelegramAuthState.Initializing
                 parametersReady = false
                 client = createClient()
+            }
+            if (connectionMonitor?.isActive != true) {
+                connectionMonitor = scope.launch {
+                    while (isActive) {
+                        delay(CONNECTION_CHECK_INTERVAL_MS.milliseconds)
+                        if (_authState.value != TelegramAuthState.Ready || !parametersReady) {
+                            continue
+                        }
+                        if (System.currentTimeMillis() - lastSuccessfulRequestAt <
+                            CONNECTION_IDLE_TIMEOUT_MS
+                        ) {
+                            continue
+                        }
+                        try {
+                            send<TdApi.User>(TdApi.GetMe())
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            SafeLog.w(TAG, "Telegram idle connection check failed", e)
+                            reconnect()
+                        }
+                    }
+                }
             }
         }
     }
@@ -142,7 +171,8 @@ class DesktopTelegramClient(
                     is TdApi.ConnectionStateConnectingToProxy -> TelegramConnectionState.CONNECTING
 
                     is TdApi.ConnectionStateUpdating -> TelegramConnectionState.UPDATING
-                    else -> TelegramConnectionState.READY
+                    is TdApi.ConnectionStateReady -> TelegramConnectionState.READY
+                    else -> TelegramConnectionState.CONNECTING
                 }
             }
         }
@@ -275,6 +305,7 @@ class DesktopTelegramClient(
         return withTimeoutOrNull(REQUEST_TIMEOUT_MS.milliseconds) {
             suspendCancellableCoroutine { continuation ->
                 target.send(function) { result ->
+                    lastSuccessfulRequestAt = System.currentTimeMillis()
                     if (result is TdApi.Error) {
                         continuation.resumeWithException(
                             TelegramException.from(result.code, result.message)
@@ -1450,6 +1481,8 @@ class DesktopTelegramClient(
         private const val TAG = "DesktopTelegramClient"
         private const val CLIENT_WAIT_LIMIT_MS = 5_000
         private const val REQUEST_TIMEOUT_MS = 45_000L
+        private const val CONNECTION_CHECK_INTERVAL_MS = 60_000L
+        private const val CONNECTION_IDLE_TIMEOUT_MS = 3 * 60_000L
         private const val PROXY_TEST_DC = 2
         private const val PROXY_NEEDS_CLIENT_CODE = 401
         private const val PROXY_TEST_TIMEOUT_SECONDS = 20.0
