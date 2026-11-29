@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.core.transfer
 
+import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.crypto.CryptoKeys
 import com.drdisagree.teledrive.core.crypto.KeyUnavailableException
 import com.drdisagree.teledrive.core.crypto.StreamCrypto
@@ -150,6 +151,10 @@ class TransferExecutor(
         if (sizeChanged || (contentHash != null && contentHash != entity.contentHash)) {
             fileDao.upsert(entity.copy(sizeBytes = uploadSize, contentHash = contentHash))
         }
+        if (transfer.type == TransferType.BACKUP) {
+            adoptStoredCopy(entity, chatId, contentHash, storedPath, transfer.id)
+                ?.let { return it }
+        }
         val supersededMessageId = entity.messageId
             ?.takeIf { transfer.type != TransferType.BACKUP }
             ?.takeIf { entity.chatId == chatId && filePartDao.countOf(entity.id) == 0 }
@@ -212,10 +217,10 @@ class TransferExecutor(
 
         val startedAt = System.currentTimeMillis()
         val ticker = ProgressTicker().apply { start(0, startedAt) }
+        var outcome: TransferOutcome =
+            TransferOutcome.Failed(messages.uploadEnded)
 
-        return try {
-            var outcome: TransferOutcome =
-                TransferOutcome.Failed(messages.uploadEnded)
+        suspend fun runUpload(topicId: Int?) {
             telegramClient.uploadDocument(
                 chatId = chatId,
                 localPath = uploadPath,
@@ -223,7 +228,7 @@ class TransferExecutor(
                 mimeType = if (encrypt) "application/octet-stream" else entity.mimeType,
                 caption = caption,
                 thumbnailPath = previewPath,
-                topicId = folderPathResolver.topicIdOf(entity.folderId)
+                topicId = topicId
             ).failWhenIdle(messages.uploadStalled).collect { event ->
                 currentCoroutineContext().ensureActive()
                 when (event) {
@@ -272,8 +277,11 @@ class TransferExecutor(
                                     id = UUID.randomUUID().toString(),
                                     sourcePath = storedPath,
                                     fileId = entity.id,
-                                    sizeBytes = uploadSize,
-                                    modifiedAt = sourceFile.lastModified(),
+                                    // The scan compares the record against the media itself, so the
+                                    // record keeps the media's identity, not the staging copy's
+                                    // timestamp, or every later scan uploads it again.
+                                    sizeBytes = entity.sizeBytes,
+                                    modifiedAt = entity.modifiedAt,
                                     contentHash = contentHash,
                                     backedUpAt = System.currentTimeMillis(),
                                     chatId = document.chatId
@@ -294,6 +302,22 @@ class TransferExecutor(
                         outcome = TransferOutcome.Completed
                     }
                 }
+            }
+        }
+
+        return try {
+            val topicId = folderPathResolver.topicIdOf(entity.folderId)
+            try {
+                runUpload(topicId)
+            } catch (e: TelegramException) {
+                if (topicId == null || !e.isTopicFailure) throw e
+                SafeLog.w(
+                    TAG,
+                    "Topic $topicId refused ${entity.name}; using the general topic instead",
+                    e
+                )
+                folderPathResolver.clearTopic(entity.folderId)
+                runUpload(null)
             }
             outcome
         } catch (e: TransferControlException) {
@@ -349,6 +373,7 @@ class TransferExecutor(
 
         return try {
             partUploader.upload(entity, sourceFile, chatId, manifest, encrypt, previewPath)
+                .failWhenIdle(messages.uploadStalled)
                 .collect { event ->
                     currentCoroutineContext().ensureActive()
                     when (event) {
@@ -416,8 +441,10 @@ class TransferExecutor(
                                         id = UUID.randomUUID().toString(),
                                         sourcePath = localPath,
                                         fileId = entity.id,
-                                        sizeBytes = manifest.sizeBytes,
-                                        modifiedAt = sourceFile.lastModified(),
+                                        // Same reason as the single-document path: the scan compares
+                                        // this against the media, not against a staging copy.
+                                        sizeBytes = entity.sizeBytes,
+                                        modifiedAt = entity.modifiedAt,
                                         contentHash = completedHash,
                                         backedUpAt = System.currentTimeMillis(),
                                         chatId = first.chatId
@@ -641,6 +668,47 @@ class TransferExecutor(
     }
 
     /**
+     * The scan only compares sizes and timestamps; once the bytes are here the hash is exact, so a
+     * file that already lives in this drive is claimed instead of uploaded a second time.
+     */
+    private suspend fun adoptStoredCopy(
+        entity: FileEntity,
+        chatId: Long,
+        contentHash: String?,
+        storedPath: String,
+        transferId: String
+    ): TransferOutcome? {
+        val stored = entity.messageId?.let { entity }
+            ?: contentHash?.let { hash ->
+                fileDao.liveMatchesBySize(entity.sizeBytes, chatId)
+                    .firstOrNull { it.contentHash == hash && it.messageId != null }
+            }
+            ?: return null
+        if (stored.messageId == null) return null
+
+        if (stored.id == entity.id) {
+            fileDao.setBackupState(entity.id, BackupState.BACKED_UP)
+        } else {
+            SafeLog.d(TAG, "Skipped ${entity.name}: same content as ${stored.name}")
+            fileDao.deleteByIds(listOf(entity.id))
+        }
+        backupDao.upsertRecord(
+            BackupRecordEntity(
+                id = UUID.randomUUID().toString(),
+                sourcePath = storedPath,
+                fileId = stored.id,
+                sizeBytes = entity.sizeBytes,
+                modifiedAt = entity.modifiedAt,
+                contentHash = contentHash ?: stored.contentHash,
+                backedUpAt = System.currentTimeMillis(),
+                chatId = chatId
+            )
+        )
+        transferDao.setCompleted(transferId, System.currentTimeMillis())
+        return TransferOutcome.Completed
+    }
+
+    /**
      * The user's own file only goes when the setting asks, it is not kept offline, and it still
      * hashes to what was uploaded.
      */
@@ -704,6 +772,7 @@ class TransferExecutor(
         File(storagePaths.cacheDir, "staging").apply { mkdirs() }
 
     companion object {
+        private const val TAG = "TransferExecutor"
         private const val EAGER_HASH_LIMIT = 512L * 1024 * 1024
         private const val SPACE_MARGIN_BYTES = 256L * 1024 * 1024
         private const val STALL_TIMEOUT_MS = 180_000L

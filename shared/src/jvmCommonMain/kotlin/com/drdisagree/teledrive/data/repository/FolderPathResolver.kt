@@ -54,6 +54,18 @@ class FolderPathResolver(
         folderId?.let { folderDao.byId(it)?.topicId }
 
     /**
+     * A topic Telegram no longer accepts is forgotten, so the folder keeps working through the
+     * chat's general topic instead of failing every upload in it.
+     */
+    suspend fun clearTopic(folderId: String?): Boolean {
+        val id = folderId ?: return false
+        val folder = folderDao.byId(id) ?: return false
+        if (folder.topicId == null) return false
+        folderDao.setTopicId(id, null)
+        return true
+    }
+
+    /**
      * A created leaf keeps [leafId], the identity another device gave it, unless that id was
      * deleted for good.
      */

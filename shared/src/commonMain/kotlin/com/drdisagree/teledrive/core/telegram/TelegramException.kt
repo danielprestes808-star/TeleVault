@@ -24,6 +24,16 @@ class TelegramException(
             ignoreCase = true
         )
 
+    /**
+     * A forum topic that was deleted, closed or moved makes every upload into that folder fail, so
+     * the caller retries in the chat's general topic instead of failing the file forever.
+     */
+    val isTopicFailure: Boolean
+        get() = code == 400 && (
+                message.contains("TOPIC", ignoreCase = true) ||
+                        message.contains("MESSAGE_THREAD", ignoreCase = true)
+                )
+
     companion object {
         private val floodWaitRegex = Regex("retry after (\\d+)", RegexOption.IGNORE_CASE)
 
