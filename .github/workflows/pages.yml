@@ -68,5 +68,26 @@ jobs:
         with:
           path: website
 
+      # deploy-pages reads the artifact list through the API right after the upload finishes, and
+      # the new artifact is not listed yet, which fails the deploy with "No artifacts named
+      # github-pages were found". Waiting for it to appear makes the deploy reliable.
+      - name: Wait for the artifact to be listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          for attempt in $(seq 1 30); do
+            count=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" \
+              --jq '[.artifacts[] | select(.name == "github-pages")] | length')
+            if [ "$count" -gt 0 ]; then
+              echo "github-pages visible after $attempt attempt(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error title=Artifact not listed::The github-pages artifact never appeared for run $RUN_ID"
+          exit 1
+
       - id: deployment
         uses: actions/deploy-pages@v5
