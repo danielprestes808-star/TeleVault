@@ -25,6 +25,10 @@ import com.drdisagree.teledrive.domain.repository.CacheRepository
 import com.drdisagree.teledrive.domain.repository.ChannelRepository
 import com.drdisagree.teledrive.domain.repository.FileRepository
 import com.drdisagree.teledrive.domain.repository.KeyBackupRepository
+import com.drdisagree.teledrive.data.repository.DiscoveredDesktop
+import com.drdisagree.teledrive.data.repository.LanBridgeRepository
+import com.drdisagree.teledrive.data.repository.LanBridgeState
+import com.drdisagree.teledrive.data.repository.PairResult
 import com.drdisagree.teledrive.domain.repository.SettingsRepository
 import com.drdisagree.teledrive.domain.repository.SyncRepository
 import com.drdisagree.teledrive.domain.repository.TransferRepository
@@ -93,7 +97,8 @@ class SettingsViewModel(
     private val updateChecker: UpdateChecker,
     private val debugLogRecorder: DebugLogRecorder,
     private val duplicateCleaner: DuplicateCleaner,
-    private val transferRepository: TransferRepository
+    private val transferRepository: TransferRepository,
+    private val lanBridgeRepository: LanBridgeRepository
 ) : ViewModel() {
 
     private val backupFolderEditMutex = Mutex()
@@ -120,6 +125,12 @@ class SettingsViewModel(
 
     private val _duplicatesProgress = MutableStateFlow<DuplicateProgress?>(null)
     val duplicatesProgress: StateFlow<DuplicateProgress?> = _duplicatesProgress.asStateFlow()
+
+    val lanBridgeState: StateFlow<LanBridgeState> = lanBridgeRepository.connectionState
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LanBridgeState.Idle())
+
+    val discoveredDevices: StateFlow<List<DiscoveredDesktop>> = lanBridgeRepository.discoveredDevices
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.preferences,
@@ -560,6 +571,34 @@ class SettingsViewModel(
                 is AppResult.Failure -> _messages.tryEmit(result.error.toUiText())
             }
         }
+    }
+
+    /** Starts mDNS discovery for TeleVault desktop instances */
+    fun startDiscovery() {
+        viewModelScope.launch { lanBridgeRepository.startDiscovery() }
+    }
+
+    /** Stops mDNS discovery */
+    fun stopDiscovery() {
+        viewModelScope.launch { lanBridgeRepository.stopDiscovery() }
+    }
+
+    /** Pairs with a discovered desktop using PIN */
+    fun pairWithDesktop(device: DiscoveredDesktop, pin: String) {
+        viewModelScope.launch {
+            val result = lanBridgeRepository.pairWithDesktop(device, pin)
+            when (result) {
+                is AppResult.Success -> {
+                    _messages.tryEmit(UiText.Plain("Paired with ${device.name}"))
+                }
+                is AppResult.Failure -> _messages.tryEmit(result.error.toUiText())
+            }
+        }
+    }
+
+    /** Unpairs from the current desktop */
+    fun unpair() {
+        viewModelScope.launch { lanBridgeRepository.unpair() }
     }
 
     data class DuplicateProgress(val done: Int, val total: Int)

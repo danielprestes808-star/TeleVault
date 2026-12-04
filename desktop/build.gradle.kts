@@ -58,6 +58,7 @@ dependencies {
     implementation(libs.jna.platform)
     implementation(libs.vlcj)
     implementation(libs.metadata.extractor)
+    implementation(libs.jmdns)
     testImplementation(libs.junit)
     testImplementation(libs.koin.test)
 }

@@ -31,6 +31,7 @@ val repositoryModule = module {
     singleOf(::FolderStateSynchronizer)
     singleOf(::SettingsRepositoryImpl) bind SettingsRepository::class
     singleOf(::FileRepositoryImpl) bind FileRepository::class
+    singleOf(::LanBridgeRepositoryImpl) bind LanBridgeRepository::class
     singleOf(::TrashRepositoryImpl) bind TrashRepository::class
     singleOf(::TransferRepositoryImpl) bind TransferRepository::class
     singleOf(::BackupRepositoryImpl) bind BackupRepository::class

@@ -4,6 +4,7 @@ import org.jetbrains.compose.resources.StringResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
@@ -24,6 +25,8 @@ import com.drdisagree.teledrive.resources.settings_section_appearance_subtitle
 import com.drdisagree.teledrive.resources.settings_section_appearance_title
 import com.drdisagree.teledrive.resources.settings_section_backup_subtitle
 import com.drdisagree.teledrive.resources.settings_section_backup_title
+import com.drdisagree.teledrive.resources.settings_section_connect_desktop_subtitle
+import com.drdisagree.teledrive.resources.settings_section_connect_desktop_title
 import com.drdisagree.teledrive.resources.settings_section_notifications_subtitle
 import com.drdisagree.teledrive.resources.settings_section_notifications_title
 import com.drdisagree.teledrive.resources.settings_section_permissions_subtitle
@@ -49,6 +52,11 @@ enum class SettingsSectionType(
         Res.string.settings_section_backup_title,
         Res.string.settings_section_backup_subtitle,
         Icons.Filled.CloudUpload
+    ),
+    CONNECT_DESKTOP(
+        Res.string.settings_section_connect_desktop_title,
+        Res.string.settings_section_connect_desktop_subtitle,
+        Icons.Filled.Computer
     ),
     STORAGE(
         Res.string.settings_section_storage_title,

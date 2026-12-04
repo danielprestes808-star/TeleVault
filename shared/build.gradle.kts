@@ -36,6 +36,13 @@ kotlin {
         }
         val jvmCommonMain = create("jvmCommonMain") {
             dependsOn(commonMain.get())
+            dependencies {
+                implementation(libs.ktor.client.core)
+                implementation(libs.ktor.client.cio)
+                implementation(libs.ktor.client.content.negotiation)
+                implementation(libs.ktor.serialization.kotlinx.json)
+                implementation(libs.jmdns)
+            }
         }
         val jvmCommonTest = create("jvmCommonTest") {
             dependsOn(commonTest.get())

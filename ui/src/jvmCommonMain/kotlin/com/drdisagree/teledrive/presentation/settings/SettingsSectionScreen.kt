@@ -1,3 +1,4 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 package com.drdisagree.teledrive.presentation.settings
 
 import kotlinx.coroutines.launch
@@ -14,8 +15,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.TextField
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -207,6 +212,9 @@ import com.drdisagree.teledrive.resources.theme_light
 import com.drdisagree.teledrive.resources.theme_system
 import com.drdisagree.teledrive.resources.trash_clear_labels
 import com.drdisagree.teledrive.core.telegram.TelegramConnectionState
+import com.drdisagree.teledrive.data.repository.DiscoveredDesktop
+import com.drdisagree.teledrive.data.repository.LanBridgeState
+import com.drdisagree.teledrive.data.repository.PairResult
 import com.drdisagree.teledrive.domain.model.AppTheme
 import com.drdisagree.teledrive.domain.model.BackupSessionStatus
 import com.drdisagree.teledrive.domain.model.LayoutDensity
@@ -233,8 +241,9 @@ import com.drdisagree.teledrive.presentation.components.LoadingState
 import com.drdisagree.teledrive.presentation.components.liftedTopAppBarColors
 import com.drdisagree.teledrive.presentation.components.rememberToolbarLift
 import com.drdisagree.teledrive.resources.settings_block_screenshots_app_lock
+import com.drdisagree.teledrive.resources.settings_section_connect_desktop_title
+import com.drdisagree.teledrive.resources.settings_section_connect_desktop_subtitle
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsSectionScreen(
     section: SettingsSectionType,
@@ -313,6 +322,11 @@ fun SettingsSectionScreen(
                     viewModel = viewModel,
                     onOpenExclusions = onOpenExclusions,
                     onOpenAlbums = onOpenAlbums
+                )
+
+                SettingsSectionType.CONNECT_DESKTOP -> ConnectDesktopSection(
+                    state = state,
+                    viewModel = viewModel
                 )
 
                 SettingsSectionType.STORAGE -> StorageSection(
@@ -710,6 +724,196 @@ private fun BackupSection(
             }
         }
     }
+}
+
+@Composable
+private fun ConnectDesktopSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel
+) {
+    val lanBridgeState by viewModel.lanBridgeState.collectAsStateWithLifecycle()
+    val discoveredDevices by viewModel.discoveredDevices.collectAsStateWithLifecycle()
+    var pin by remember { mutableStateOf("") }
+    var pairingDevice by remember { mutableStateOf<DiscoveredDesktop?>(null) }
+    var showPairDialog by remember { mutableStateOf(false) }
+
+    // Auto-start discovery when screen opens
+    LaunchedEffect(Unit) {
+        viewModel.startDiscovery()
+    }
+
+    // Handle pairing dialog
+    pairingDevice?.let { device ->
+        if (showPairDialog) {
+            PairDialog(
+                device = device,
+                pin = pin,
+                onPinChange = { pin = it },
+                onPair = {
+                    viewModel.pairWithDesktop(device, pin)
+                    pin = ""
+                    showPairDialog = false
+                    pairingDevice = null
+                },
+                onCancel = {
+                    showPairDialog = false
+                    pairingDevice = null
+                    pin = ""
+                }
+            )
+        }
+    }
+
+    val currentLanBridgeState = lanBridgeState
+    when (currentLanBridgeState) {
+        is LanBridgeState.Idle -> {
+            // Not paired, not discovering
+            SettingsGroup {
+                add {
+                    SettingsClickRow(
+                        title = stringResource(Res.string.settings_section_connect_desktop_title),
+                        subtitle = stringResource(Res.string.settings_section_connect_desktop_subtitle),
+                        icon = Icons.Filled.Computer,
+                        onClick = {
+                            viewModel.startDiscovery()
+                        }
+                    )
+                }
+                if (discoveredDevices.isNotEmpty()) {
+                    add { SettingsSectionTitle("Discovered Devices") }
+                    add {
+                        discoveredDevices.forEach { device ->
+                            SettingsClickRow(
+                                title = device.name,
+                                subtitle = "${device.host}:${device.port}",
+                                onClick = {
+                                    pairingDevice = device
+                                    showPairDialog = true
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        is LanBridgeState.Discovering -> {
+            SettingsGroup {
+                add {
+                    SettingsClickRow(
+                        title = stringResource(Res.string.settings_section_connect_desktop_title),
+                        subtitle = "Searching for desktop…",
+                        icon = Icons.Filled.Computer,
+                        trailing = { LoadingIndicator(modifier = Modifier.size(24.dp)) },
+                        onClick = { }
+                    )
+                }
+                if (currentLanBridgeState.foundDevices.isNotEmpty()) {
+                    add { SettingsSectionTitle("Discovered Devices") }
+                    add {
+                        currentLanBridgeState.foundDevices.forEach { device ->
+                            SettingsClickRow(
+                                title = device.name,
+                                subtitle = "${device.host}:${device.port}",
+                                onClick = {
+                                    pairingDevice = device
+                                    showPairDialog = true
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        is LanBridgeState.Pairing -> {
+            SettingsGroup {
+                add {
+                    SettingsClickRow(
+                        title = "Pairing with ${currentLanBridgeState.targetDevice.name}…",
+                        subtitle = "Please wait",
+                        icon = Icons.Filled.Computer,
+                        trailing = { LoadingIndicator(modifier = Modifier.size(24.dp)) },
+                        onClick = { }
+                    )
+                }
+            }
+        }
+        is LanBridgeState.Paired -> {
+            SettingsGroup {
+                add {
+                    SettingsClickRow(
+                        title = "Connected to ${currentLanBridgeState.device.name}",
+                        subtitle = "Ready for fast Wi-Fi transfers",
+                        icon = Icons.Filled.Computer,
+                        titleColor = MaterialTheme.colorScheme.primary,
+                        onClick = { }
+                    )
+                }
+                add {
+                    SettingsClickRow(
+                        title = "Disconnect",
+                        subtitle = "Stop using LAN bridge for transfers",
+                        titleColor = MaterialTheme.colorScheme.error,
+                        onClick = { viewModel.unpair() }
+                    )
+                }
+            }
+        }
+        is LanBridgeState.Error -> {
+            SettingsGroup {
+                add {
+                    SettingsClickRow(
+                        title = "Connection Error",
+                        subtitle = currentLanBridgeState.message,
+                        titleColor = MaterialTheme.colorScheme.error,
+                        icon = Icons.Filled.Warning,
+                        onClick = { }
+                    )
+                }
+                add {
+                    SettingsClickRow(
+                        title = "Retry Discovery",
+                        subtitle = "Search for desktop again",
+                        onClick = { viewModel.startDiscovery() }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PairDialog(
+    device: DiscoveredDesktop,
+    pin: String,
+    onPinChange: (String) -> Unit,
+    onPair: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val textFieldValue = remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Pair with ${device.name}") },
+        text = {
+            Column(modifier = Modifier.padding(bottom = 16.dp)) {
+                Text("Enter the PIN shown on your desktop:")
+                androidx.compose.material3.TextField(
+                    value = textFieldValue.value,
+                    onValueChange = onPinChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onPair() }) { Text("Pair") }
+        },
+        dismissButton = {
+            TextButton(onClick = { onCancel() }) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

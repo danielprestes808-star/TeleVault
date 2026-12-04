@@ -642,6 +642,8 @@
     <string name="settings_section_appearance_title">Appearance</string>
     <string name="settings_section_backup_subtitle">Choose what is saved, when and under which conditions</string>
     <string name="settings_section_backup_title">Backup</string>
+    <string name="settings_section_connect_desktop_subtitle">Pair with desktop for fast Wi-Fi transfers</string>
+    <string name="settings_section_connect_desktop_title">Connect Desktop</string>
     <string name="settings_section_notifications_subtitle">Progress and failure alerts</string>
     <string name="settings_section_notifications_title">Notifications</string>
     <string name="settings_section_permissions_subtitle">Media access, notifications</string>
