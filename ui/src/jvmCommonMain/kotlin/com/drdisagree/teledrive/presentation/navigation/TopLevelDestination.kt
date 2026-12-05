@@ -25,7 +25,7 @@ enum class TopLevelDestination(
 ) {
     HOME(Route.Home, Res.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home),
     FILES(
-        Route.Files(),
+        Route.Storage,
         Res.string.nav_files,
         Icons.AutoMirrored.Outlined.InsertDriveFile,
         Icons.AutoMirrored.Filled.InsertDriveFile

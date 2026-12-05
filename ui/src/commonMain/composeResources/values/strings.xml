@@ -1160,4 +1160,8 @@
     <string name="explorer_options">Drive %1$s: · Options</string>
     <string name="explorer_write_paused">To edit files in Explorer, reopen the mounted backup in TeleVault.</string>
     <string name="backup_card_last">Last backup · %1$s</string>
+    <string name="storage_phone">Phone</string>
+    <string name="storage_pc">PC</string>
+    <string name="storage_other">Other</string>
+    <string name="storage_open_folders">Open folders and files</string>
 </resources>

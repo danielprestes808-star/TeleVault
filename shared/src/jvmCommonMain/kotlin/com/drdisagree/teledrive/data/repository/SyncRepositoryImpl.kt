@@ -75,6 +75,10 @@ class SyncRepositoryImpl(
     private val _lockedFileCounts = MutableStateFlow<Map<Long, Int>>(emptyMap())
     override val lockedFileCounts: Flow<Map<Long, Int>> = _lockedFileCounts
     private val syncMutex = Mutex()
+    private val topicAliases = java.util.concurrent.ConcurrentHashMap<Long, Map<Int, Int>>()
+
+    private suspend fun topicFolder(chatId: Long, topicId: Int) =
+        folderDao.byTopic(chatId, topicAliases[chatId]?.get(topicId) ?: topicId)
     private val captionRepairsQueued = mutableSetOf<String>()
 
     @Volatile
@@ -83,8 +87,8 @@ class SyncRepositoryImpl(
     override suspend fun fullResync(): AppResult<SyncStats> =
         runSync(incremental = false)
 
-    override suspend fun indexBackupDrive(chatId: Long): AppResult<SyncStats> =
-        runSync(incremental = false, quiet = true, requestedChat = chatId)
+    override suspend fun indexBackupDrive(chatId: Long, onlyNew: Boolean): AppResult<SyncStats> =
+        runSync(incremental = onlyNew && fileDao.fileCount(chatId) > 0, quiet = true, requestedChat = chatId)
 
     override suspend fun incrementalSync(): AppResult<SyncStats> =
         runSync(incremental = true)
@@ -129,7 +133,16 @@ class SyncRepositoryImpl(
         val roots = folders.toMutableList()
         var linked = 0
 
-        for (topic in existing.filterNot { it.isGeneral }) {
+        val names = existing.filterNot { it.isGeneral }.groupBy { it.name.lowercase() }
+        val aliases = mutableMapOf<Int, Int>()
+        val primaryTopics = names.values.map { topics ->
+            val primary = topics.filter { topic -> roots.any { it.topicId == topic.topicId } }
+                .minByOrNull { it.topicId } ?: topics.minBy { it.topicId }
+            topics.forEach { aliases[it.topicId] = primary.topicId }
+            primary
+        }
+        topicAliases[channelId] = aliases
+        for (topic in primaryTopics) {
             var folder = folderDao.byTopic(channelId, topic.topicId)
                 ?: roots.firstOrNull {
                     it.topicId == null && it.name.equals(topic.name, ignoreCase = true)
@@ -258,7 +271,7 @@ class SyncRepositoryImpl(
         }
         if (incremental && linkedTopics > 0) {
             SafeLog.d(TAG, "Forum topics changed; rebuilding the index to place existing media")
-            return doSync(incremental = false, quiet = quiet)
+            return doSync(incremental = false, quiet = quiet, requestedChat = requestedChat)
         }
 
         val pendingDeletes = pendingDeleteDao.messageIdsIn(chatId).toSet()
@@ -591,7 +604,7 @@ class SyncRepositoryImpl(
         }
         // A message posted in a topic belongs to that folder even when its manifest lost the id.
         if (topicId != null && manifest.folderPath.trim('/').indexOf('/') < 0) {
-            folderDao.byTopic(chatId, topicId)?.let { folder ->
+            topicFolder(chatId, topicId)?.let { folder ->
                 cache[manifest.folderPath] = folder.id
                 return folder.id
             }
@@ -654,7 +667,7 @@ class SyncRepositoryImpl(
                 local.folderId ?: local.preTrashFolderId
 
             manifest == null -> existing?.folderId
-                ?: document.topicId?.let { folderDao.byTopic(document.chatId, it)?.id }
+                ?: document.topicId?.let { topicFolder(document.chatId, it)?.id }
             laterPart -> manifest.folderId?.takeIf {
                 folderPathResolver.exists(it, document.chatId)
             }

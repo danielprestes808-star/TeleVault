@@ -11,6 +11,9 @@ sealed interface Route {
     data object Home : Route
 
     @Serializable
+    data object Storage : Route
+
+    @Serializable
     data class Files(
         val folderId: String? = null,
         val focusFileId: String? = null

@@ -291,6 +291,21 @@ class BackupScanTest {
         assertEquals(folder?.id, database.fileDao().byLocalPath(camera.items[0].key, TEST_CHAT)!!.folderId)
     }
 
+    @Test
+    fun `a gallery item with a new local key reuses the indexed remote content before queueing`() = runBlocking {
+        val photo = File(root, "renamed.jpg").apply { writeText("picture") }
+        val hash = com.drdisagree.teledrive.core.files.Hashing.sha256(photo)
+        harness.telegram.documents = listOf(document(23, harness.caption(
+            manifest("stored", "old.jpg", photo.length()).copy(contentHash = hash, mimeType = "image/jpeg")
+        ), photo.length()))
+        harness.newSync().indexBackupDrive(TEST_CHAT)
+        val item = galleryItem("new", photo.name, photo.length(), 2400).copy(key = photo.absolutePath)
+        val result = backups(null, albums = FixedAlbums(MediaAlbum("Camera", listOf(item))),
+            selectedFolders = emptySet()).startBackup(BackupTrigger.MANUAL)
+        assertNull(result.getOrNull())
+        assertEquals("stored", database.backupDao().recordByPath(item.key, TEST_CHAT)?.fileId)
+    }
+
     private suspend fun markAlbumBackedUp(fileId: String, item: MediaItem) {
         database.backupDao().activeSession()?.let {
             database.backupDao().setSessionStatus(it.id, BackupSessionStatus.COMPLETED, 1)

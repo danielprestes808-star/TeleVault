@@ -1156,4 +1156,8 @@
     <string name="explorer_options">Unidade %1$s: · Opções</string>
     <string name="explorer_write_paused">Para editar arquivos pelo Explorador, volte ao backup montado no TeleVault.</string>
     <string name="backup_card_last">Último backup · %1$s</string>
+    <string name="storage_phone">Celular</string>
+    <string name="storage_pc">PC</string>
+    <string name="storage_other">Outros</string>
+    <string name="storage_open_folders">Abrir pastas e arquivos</string>
 </resources>

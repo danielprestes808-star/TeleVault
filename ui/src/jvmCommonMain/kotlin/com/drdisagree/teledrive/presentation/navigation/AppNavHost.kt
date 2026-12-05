@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -98,6 +99,13 @@ fun AppNavHost(
                 )
             }
         }
+        composable<Route.Storage> {
+            UnderBottomBar {
+                com.drdisagree.teledrive.presentation.files.StorageBrowser(
+                    onOpen = { navController.navigateOnce(Route.Files()) }
+                )
+            }
+        }
         composable<Route.Files> { entry ->
             UnderBottomBar {
                 val filesRoute = entry.toRoute<Route.Files>()
@@ -123,7 +131,7 @@ fun AppNavHost(
                             Route.NoteEditor(fileId = fileId, title = title)
                         )
                     },
-                    onBack = if (isRoot) null else ({ navController.popBackStackOnce() })
+                    onBack = if (isRoot && navController.previousBackStackEntry?.destination?.hasRoute(Route.Storage::class) != true) null else ({ navController.popBackStackOnce() })
                 )
             }
         }

@@ -1,0 +1,63 @@
+package com.drdisagree.teledrive.presentation.files
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.drdisagree.teledrive.domain.model.DriveOrigin
+import com.drdisagree.teledrive.presentation.channels.inferredDestinations
+import com.drdisagree.teledrive.presentation.home.HomeViewModel
+import com.drdisagree.teledrive.presentation.common.load
+import com.drdisagree.teledrive.domain.model.DriveChannel
+import com.drdisagree.teledrive.resources.*
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+
+@Composable
+internal fun StorageBrowser(onOpen: () -> Unit, viewModel: HomeViewModel = koinViewModel()) {
+    val drives by viewModel.accountDrives.collectAsStateWithLifecycle()
+    val account by viewModel.accountState.collectAsStateWithLifecycle()
+    val busy by viewModel.findingDrives.collectAsStateWithLifecycle()
+    val roles = inferredDestinations(drives, account.destinations)
+    fun origin(chat: DriveChannel) =
+        roles.entries.firstOrNull { it.value == chat.chatId }?.key ?: chat.origin
+    var chosen by rememberSaveable { mutableStateOf<DriveOrigin?>(null) }
+    val current = chosen ?: drives.firstOrNull { it.isActive }?.let(::origin) ?: DriveOrigin.MOBILE
+    val groups = drives.filter { origin(it) == current }.sortedBy { it.displayName.lowercase() }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) { viewModel.refreshAccountDrives(reportError = true) }
+    LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it.load()) } }
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Text(stringResource(Res.string.nav_files), style = MaterialTheme.typography.headlineSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((role, label) in listOf(DriveOrigin.MOBILE to Res.string.storage_phone,
+                        DriveOrigin.COMPUTER to Res.string.storage_pc, DriveOrigin.UNCLASSIFIED to Res.string.storage_other)) {
+                        if (role != DriveOrigin.UNCLASSIFIED || drives.any { origin(it) == role }) {
+                            FilterChip(selected = current == role, onClick = { chosen = role },
+                                label = { Text(stringResource(label)) })
+                        }
+                    }
+                }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            if (!busy && groups.isEmpty()) item { Text(stringResource(Res.string.account_storage_no_device_drives)) }
+            items(groups, key = { it.chatId }) { drive ->
+                OutlinedCard(onClick = { viewModel.openAccountDrive(drive.chatId, onOpen) },
+                    enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(drive.displayName, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(Res.string.storage_open_folders), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+}

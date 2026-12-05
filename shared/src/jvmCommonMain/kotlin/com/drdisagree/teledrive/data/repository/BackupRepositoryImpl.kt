@@ -69,7 +69,9 @@ class BackupRepositoryImpl(
     private val storagePaths: AppStoragePaths,
     private val albumSource: MediaAlbumSource,
     private val networkMonitor: NetworkMonitor,
-    private val dispatchers: DispatcherProvider
+    private val dispatchers: DispatcherProvider,
+    private val localFileAccess: com.drdisagree.teledrive.core.files.LocalFileAccess = com.drdisagree.teledrive.core.files.PlainLocalFileAccess,
+    private val sync: com.drdisagree.teledrive.domain.repository.SyncRepository? = null
 ) : BackupRepository {
 
     private val scanLock = Mutex()
@@ -106,6 +108,10 @@ class BackupRepositoryImpl(
             (activeChatId != computerChatId || !channelRepository.supportsTopics(computerChatId))
         ) {
             return AppResult.Failure(AppError.UnsupportedOperation("Choose an active supergroup with Topics."))
+        }
+        if (activeChatId != null && sync != null && networkMonitor.currentStatus() != NetworkStatus.UNAVAILABLE) {
+            val indexed = sync.indexBackupDrive(activeChatId, onlyNew = true)
+            if (indexed is AppResult.Failure) return indexed
         }
         val folders = if (activeChatId != null) {
             channelRepository.backupFolders(activeChatId)
@@ -331,6 +337,10 @@ class BackupRepositoryImpl(
                         maxFileSizeBytes = maxSizeBytes,
                         contentHashProvider = { null }
                     )
+                    if (decision == BackupDecision.BACKUP && adoptAlbumCopy(item, activeChatId)) {
+                        skipped++
+                        continue
+                    }
                     if (decision == BackupDecision.BACKUP) {
                         planned.add(
                             PlannedUpload(
@@ -396,6 +406,19 @@ class BackupRepositoryImpl(
      * A gallery album is one folder, and every item keeps the gallery's own identity as its local
      * path, so [backupDao] can tell a new shot from one already uploaded.
      */
+    private suspend fun adoptAlbumCopy(item: MediaItem, chatId: Long?): Boolean {
+        val matches = fileDao.liveMatchesBySize(item.sizeBytes, chatId)
+        if (matches.none { it.contentHash != null }) return false
+        val hash = localFileAccess.contentHash(item.key) ?: return false
+        val match = matches.firstOrNull { it.contentHash == hash } ?: return false
+        backupDao.upsertRecord(BackupRecordEntity(
+            id = UUID.randomUUID().toString(), sourcePath = item.key, fileId = match.id,
+            sizeBytes = item.sizeBytes, modifiedAt = item.modifiedAt, contentHash = hash,
+            backedUpAt = System.currentTimeMillis(), chatId = chatId
+        ))
+        return true
+    }
+
     private suspend fun registerAlbumFile(
         item: MediaItem,
         folderId: String?,

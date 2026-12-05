@@ -99,7 +99,7 @@ object NavigationTransitions {
     private fun NavBackStackEntry.isTopLevel(): Boolean {
         val current = destination
         return when {
-            current.hasRoute(Route.Home::class) ||
+            current.hasRoute(Route.Storage::class) || current.hasRoute(Route.Home::class) ||
                     current.hasRoute(Route.Gallery::class) ||
                     current.hasRoute(Route.Settings::class) -> true
 

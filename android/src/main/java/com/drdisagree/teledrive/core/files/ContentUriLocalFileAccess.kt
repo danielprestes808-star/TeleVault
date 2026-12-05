@@ -36,6 +36,10 @@ class ContentUriLocalFileAccess(
         target.takeIf { it.length() > 0 }
     }
 
+    override fun contentHash(path: String): String? = if (isIndirect(path)) {
+        runCatching { context.contentResolver.openInputStream(Uri.parse(path))?.let(Hashing::sha256) }.getOrNull()
+    } else super.contentHash(path)
+
     override fun release(path: String, file: File?) {
         val target = file ?: return
         if (target.absolutePath.startsWith(stagingDirectory().absolutePath)) target.delete()

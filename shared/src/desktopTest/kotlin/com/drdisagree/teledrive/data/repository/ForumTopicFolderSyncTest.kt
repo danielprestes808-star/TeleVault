@@ -17,6 +17,17 @@ class ForumTopicFolderSyncTest {
     private val database = harness.database
     private val telegram = harness.telegram
 
+    @Test
+    fun `same named topics share one folder after repeated indexing`() = runBlocking {
+        telegram.forum = true
+        telegram.forumTopics = listOf(ForumTopic(TEST_CHAT, 42, "Galeria"), ForumTopic(TEST_CHAT, 55, "Galeria"))
+        telegram.documents = listOf(document(21, "").copy(topicId = 42), document(22, "").copy(topicId = 55))
+        val sync = harness.newSync()
+        repeat(2) { assertEquals(true, sync.indexBackupDrive(TEST_CHAT).isSuccess) }
+        val folder = database.folderDao().allFolders(TEST_CHAT).single { it.name == "Galeria" }
+        assertEquals(2, database.fileDao().filesInFolder(folder.id, TEST_CHAT).size)
+    }
+
     @After
     fun tearDown() = harness.close()
 

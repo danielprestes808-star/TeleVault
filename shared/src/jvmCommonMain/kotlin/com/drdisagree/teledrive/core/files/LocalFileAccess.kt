@@ -15,6 +15,8 @@ interface LocalFileAccess {
 
     suspend fun materialize(path: String): File?
 
+    fun contentHash(path: String): String? = File(path).takeIf { it.isFile && it.canRead() }?.let(Hashing::sha256)
+
     /** Removes whatever [materialize] created; a plain path is left alone. */
     fun release(path: String, file: File?)
 
