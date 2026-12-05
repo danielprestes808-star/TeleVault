@@ -4,6 +4,7 @@ import com.drdisagree.teledrive.core.common.AppBrand
 import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.common.runCatchingCancellable
 import com.drdisagree.teledrive.core.files.AppStoragePaths
+import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.Country
 import com.drdisagree.teledrive.domain.model.LinkMetadata
 import it.tdlight.ClientFactory
@@ -522,7 +523,7 @@ class DesktopTelegramClient(
             }
             val chat = send(
                 TdApi.CreateNewSupergroupChat(
-                    STORAGE_CHAT_TITLE,
+                    driveTitle(""),
                     // A forum supergroup, so every root folder can own a topic.
                     true,
                     false,
@@ -662,9 +663,10 @@ class DesktopTelegramClient(
         return file.local?.path?.takeIf { it.isNotEmpty() }
     }
 
-    override suspend fun renameStorageChannel(chatId: Long, label: String): String {
+    override suspend fun renameStorageChannel(chatId: Long, label: String, origin: DriveOrigin?): String {
         awaitAuthorized()
-        val title = driveTitle(label)
+        val current = send(TdApi.GetChat(chatId))
+        val title = (origin ?: DriveOrigin.fromTitle(current.title)).title(label, MAX_LABEL_LENGTH)
         send<TdApi.Ok>(TdApi.SetChatTitle(chatId, title))
         return title
     }
@@ -714,11 +716,8 @@ class DesktopTelegramClient(
     }
 
 
-    private fun driveTitle(label: String): String {
-        val trimmed = AppBrand.stripPrefix(label)
-            .take(MAX_LABEL_LENGTH)
-        return if (trimmed.isEmpty()) AppBrand.NAME else "${AppBrand.NAME} $trimmed"
-    }
+    private fun driveTitle(label: String): String =
+        DriveOrigin.COMPUTER.title(label, MAX_LABEL_LENGTH)
 
     private fun isDriveTitle(title: String): Boolean = AppBrand.isDriveTitle(title)
 
@@ -826,7 +825,9 @@ class DesktopTelegramClient(
             runCatchingCancellable {
                 val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable null
-                if (!isDriveTitle(chat.title)) return@runCatchingCancellable null
+                if (!isDriveTitle(chat.title) && !DriveOrigin.hasExplicitOrigin(chat.title)) {
+                    return@runCatchingCancellable null
+                }
                 if (!isOwnPrivateChannel(type.supergroupId)) return@runCatchingCancellable null
                 StorageChannel(
                     chatId = chatId,
@@ -926,10 +927,10 @@ class DesktopTelegramClient(
             runCatchingCancellable {
                 val chat = send(TdApi.GetChat(chatId))
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable null
-                if (!isDriveTitle(chat.title)) {
+                if (!isDriveTitle(chat.title) || DriveOrigin.fromTitle(chat.title) == DriveOrigin.MOBILE) {
                     null
                 } else {
-                    chatId to type.supergroupId
+                    Triple(chatId, type.supergroupId, DriveOrigin.fromTitle(chat.title))
                 }
             }.getOrNull()
         }
@@ -940,7 +941,7 @@ class DesktopTelegramClient(
         val usable = marked.ifEmpty {
             titled.filter { (_, supergroupId) -> isOwnPrivateChannel(supergroupId) }
         }
-        val chosen = usable.minByOrNull { it.second } ?: return null
+        val chosen = usable.minWithOrNull(compareBy({ it.third != DriveOrigin.COMPUTER }, { it.second })) ?: return null
         if (marked.isEmpty()) {
             val fullInfo = runCatchingCancellable { send(TdApi.GetSupergroupFullInfo(chosen.second)) }
                 .getOrNull()
@@ -976,7 +977,7 @@ class DesktopTelegramClient(
         for (chatId in chatIds) {
             val adopted = runCatchingCancellable {
                 val chat = send(TdApi.GetChat(chatId))
-                if (!isDriveTitle(chat.title)) return@runCatchingCancellable null
+                if (!isDriveTitle(chat.title) || DriveOrigin.fromTitle(chat.title) == DriveOrigin.MOBILE) return@runCatchingCancellable null
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable null
                 if (!isOwnPrivateChannel(type.supergroupId)) return@runCatchingCancellable null
                 val fullInfo = send(TdApi.GetSupergroupFullInfo(type.supergroupId))
@@ -1564,7 +1565,6 @@ class DesktopTelegramClient(
         private const val PHOTO_PRIORITY = 16
         private const val MAX_LABEL_LENGTH = 48
         private const val MAX_CHAT_TITLE_LENGTH = 128
-        private const val STORAGE_CHAT_TITLE = AppBrand.NAME
         private const val TOPIC_PAGE_LIMIT = 100
         private const val FORUM_PROBE_ATTEMPTS = 8
         private const val FORUM_PROBE_DELAY_MS = 500L

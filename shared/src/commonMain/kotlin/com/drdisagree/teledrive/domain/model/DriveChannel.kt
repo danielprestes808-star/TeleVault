@@ -1,5 +1,7 @@
 package com.drdisagree.teledrive.domain.model
 
+import com.drdisagree.teledrive.core.common.AppBrand
+
 data class DriveChannel(
     val chatId: Long,
     val title: String,
@@ -16,12 +18,14 @@ data class DriveChannel(
     val lockedFiles: Int = 0
 ) {
 
+    val origin: DriveOrigin get() = DriveOrigin.fromTitle(title)
+
     /** The part the user chose, empty for a drive that was never named. */
     val label: String
-        get() = if (isImported) title.trim() else title.removePrefix(DRIVE_PREFIX).trim()
+        get() = if (isImported) DriveOrigin.visibleTitle(title) else AppBrand.stripPrefix(DriveOrigin.visibleTitle(title))
 
     val displayName: String
-        get() = if (isImported) title else label.ifEmpty { DRIVE_PREFIX }
+        get() = label.ifEmpty { AppBrand.NAME }
 
     companion object {
         const val DRIVE_PREFIX = "TeleDrive"

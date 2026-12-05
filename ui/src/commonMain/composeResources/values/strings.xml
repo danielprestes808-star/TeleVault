@@ -1118,4 +1118,20 @@
     <string name="about_update_installing">Downloading and verifying the installer. TeleVault will close when Windows Installer starts.</string>
     <string name="about_update_install_failed">Could not download, verify or open the installer. Try again or open the release page.</string>
     <string name="about_update_open_release">Open release page</string>
+    <string name="account_storage_title">Storage dashboard</string>
+    <string name="account_storage_active">Open drive: %1$s</string>
+    <string name="account_storage_refresh">Find drives on this account</string>
+    <string name="account_storage_files">Files in this drive</string>
+    <string name="account_storage_remote">Stored in Telegram</string>
+    <string name="account_storage_empty">No drives found. Refresh or open Storage channels to add one.</string>
+    <string name="account_storage_mobile">Phone backups</string>
+    <string name="account_storage_pc">PC backups</string>
+    <string name="account_storage_other">Other drives</string>
+    <string name="account_storage_drive_stats">%1$d files · %2$s</string>
+    <string name="account_storage_open_to_index">Open to load the file list</string>
+    <string name="account_storage_open">Open files</string>
+    <string name="account_storage_view">View drive</string>
+    <string name="account_storage_mark_mobile">Mark as phone backup</string>
+    <string name="account_storage_mark_pc">Mark as PC backup</string>
+    <string name="account_storage_no_device_drives">No drives in this category yet.</string>
 </resources>

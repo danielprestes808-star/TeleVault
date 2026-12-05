@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.drdisagree.teledrive.domain.model.DriveChannel
+import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.ExistingForum
 import com.drdisagree.teledrive.presentation.common.CollectSnackbarMessages
 import com.drdisagree.teledrive.presentation.common.Formatters
@@ -91,6 +92,8 @@ import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
 import com.drdisagree.teledrive.resources.pc_backup_create_group
 import com.drdisagree.teledrive.resources.pc_backup_new_group_description
 import com.drdisagree.teledrive.resources.pc_backup_default_name
+import com.drdisagree.teledrive.resources.account_storage_mark_mobile
+import com.drdisagree.teledrive.resources.account_storage_mark_pc
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.channels_channel_container
 import com.drdisagree.teledrive.resources.channels_encrypted_files
@@ -316,6 +319,7 @@ fun ChannelsScreen(
                     onFixTopics = { viewModel.fixTopics(channel.chatId) },
                     onOpen = { viewModel.switchTo(channel.chatId) },
                     onRename = { renameTarget = channel },
+                    onSetOrigin = { viewModel.setOrigin(channel.chatId, it) },
                     onDelete = { deleteTarget = channel },
                     canDelete = channels.size > 1 || channel.isImported,
                     canEdit = true,
@@ -343,6 +347,7 @@ private fun ChannelRow(
     onFixTopics: () -> Unit,
     onOpen: () -> Unit,
     onRename: () -> Unit,
+    onSetOrigin: (DriveOrigin) -> Unit,
     onDelete: () -> Unit,
     canDelete: Boolean,
     canEdit: Boolean,
@@ -459,6 +464,18 @@ private fun ChannelRow(
                         onRename()
                     }
                 )
+                if (channel.origin != DriveOrigin.MOBILE) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.account_storage_mark_mobile)) },
+                        onClick = { showMenu = false; onSetOrigin(DriveOrigin.MOBILE) }
+                    )
+                }
+                if (channel.origin != DriveOrigin.COMPUTER) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.account_storage_mark_pc)) },
+                        onClick = { showMenu = false; onSetOrigin(DriveOrigin.COMPUTER) }
+                    )
+                }
                 DropdownMenuItem(
                     text = {
                         Text(

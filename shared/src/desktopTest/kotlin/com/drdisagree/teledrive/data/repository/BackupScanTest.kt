@@ -440,6 +440,9 @@ class BackupScanTest {
             override suspend fun backupAllStorage(chatId: Long) = selectedFolders == null
 
             override suspend fun supportsTopics(chatId: Long) = chatId == TEST_CHAT
+
+            override suspend fun originOf(chatId: Long) =
+                com.drdisagree.teledrive.domain.model.DriveOrigin.UNCLASSIFIED
         },
         storagePaths = paths,
         albumSource = albums,

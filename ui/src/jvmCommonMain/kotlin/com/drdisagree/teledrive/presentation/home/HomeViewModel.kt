@@ -87,6 +87,40 @@ class HomeViewModel(
             }
         }
 
+    val accountDrives: StateFlow<List<DriveChannel>> = channelRepository.observeChannels()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _findingDrives = MutableStateFlow(false)
+    val findingDrives: StateFlow<Boolean> = _findingDrives.asStateFlow()
+
+    fun refreshAccountDrives(reportError: Boolean = true) {
+        if (_findingDrives.value) return
+        _findingDrives.value = true
+        viewModelScope.launch {
+            try {
+                val result = channelRepository.refresh()
+                if (reportError && result is AppResult.Failure) _messages.tryEmit(result.error.toUiText())
+            } finally {
+                _findingDrives.value = false
+            }
+        }
+    }
+
+    fun openAccountDrive(chatId: Long, opened: () -> Unit) {
+        if (_findingDrives.value) return
+        _findingDrives.value = true
+        viewModelScope.launch {
+            try {
+                when (val result = channelRepository.switchTo(chatId)) {
+                    is AppResult.Success -> opened()
+                    is AppResult.Failure -> _messages.tryEmit(result.error.toUiText())
+                }
+            } finally {
+                _findingDrives.value = false
+            }
+        }
+    }
+
     val driveCount: StateFlow<Int> = channelRepository.observeChannels()
         .map { it.size }
         .distinctUntilChanged()

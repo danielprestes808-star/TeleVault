@@ -8,6 +8,7 @@ import android.os.Build
 import com.drdisagree.teledrive.BuildConfig
 import com.drdisagree.teledrive.core.common.AppBrand
 import com.drdisagree.teledrive.core.common.SafeLog
+import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.Country
 import com.drdisagree.teledrive.domain.model.LinkMetadata
 import kotlinx.coroutines.CancellationException
@@ -521,7 +522,7 @@ class TdLibTelegramClient(
             }
             val chat = send(
                 TdApi.CreateNewSupergroupChat(
-                    STORAGE_CHAT_TITLE,
+                    driveTitle(""),
                     // A forum supergroup, so every root folder can own a topic.
                     true,
                     false,
@@ -665,9 +666,10 @@ class TdLibTelegramClient(
         return file.local?.path?.takeIf { it.isNotEmpty() }
     }
 
-    override suspend fun renameStorageChannel(chatId: Long, label: String): String {
+    override suspend fun renameStorageChannel(chatId: Long, label: String, origin: DriveOrigin?): String {
         awaitAuthorized()
-        val title = driveTitle(label)
+        val current = send(TdApi.GetChat(chatId))
+        val title = (origin ?: DriveOrigin.fromTitle(current.title)).title(label, MAX_LABEL_LENGTH)
         send<TdApi.Ok>(TdApi.SetChatTitle(chatId, title))
         return title
     }
@@ -717,11 +719,8 @@ class TdLibTelegramClient(
     }
 
 
-    private fun driveTitle(label: String): String {
-        val trimmed = AppBrand.stripPrefix(label)
-            .take(MAX_LABEL_LENGTH)
-        return if (trimmed.isEmpty()) AppBrand.NAME else "${AppBrand.NAME} $trimmed"
-    }
+    private fun driveTitle(label: String): String =
+        DriveOrigin.MOBILE.title(label, MAX_LABEL_LENGTH)
 
     private fun isDriveTitle(title: String): Boolean = AppBrand.isDriveTitle(title)
 
@@ -928,10 +927,10 @@ class TdLibTelegramClient(
             runCatching {
                 val chat = send(TdApi.GetChat(chatId))
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
-                if (!isDriveTitle(chat.title)) {
+                if (!isDriveTitle(chat.title) || DriveOrigin.fromTitle(chat.title) == DriveOrigin.COMPUTER) {
                     null
                 } else {
-                    chatId to type.supergroupId
+                    Triple(chatId, type.supergroupId, DriveOrigin.fromTitle(chat.title))
                 }
             }.getOrNull()
         }
@@ -942,7 +941,7 @@ class TdLibTelegramClient(
         val usable = marked.ifEmpty {
             titled.filter { (_, supergroupId) -> isOwnPrivateChannel(supergroupId) }
         }
-        val chosen = usable.minByOrNull { it.second } ?: return null
+        val chosen = usable.minWithOrNull(compareBy({ it.third != DriveOrigin.MOBILE }, { it.second })) ?: return null
         if (marked.isEmpty()) {
             val fullInfo = runCatching { send(TdApi.GetSupergroupFullInfo(chosen.second)) }
                 .getOrNull()
@@ -978,7 +977,7 @@ class TdLibTelegramClient(
         for (chatId in chatIds) {
             val adopted = runCatching {
                 val chat = send(TdApi.GetChat(chatId))
-                if (!isDriveTitle(chat.title)) return@runCatching null
+                if (!isDriveTitle(chat.title) || DriveOrigin.fromTitle(chat.title) == DriveOrigin.COMPUTER) return@runCatching null
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
                 if (!isOwnPrivateChannel(type.supergroupId)) return@runCatching null
                 val fullInfo = send(TdApi.GetSupergroupFullInfo(type.supergroupId))
@@ -1571,7 +1570,6 @@ class TdLibTelegramClient(
         private const val PHOTO_PRIORITY = 16
         private const val MAX_LABEL_LENGTH = 48
         private const val MAX_CHAT_TITLE_LENGTH = 128
-        private const val STORAGE_CHAT_TITLE = AppBrand.NAME
         private const val TOPIC_PAGE_LIMIT = 100
         private const val FORUM_PROBE_ATTEMPTS = 8
         private const val FORUM_PROBE_DELAY_MS = 500L

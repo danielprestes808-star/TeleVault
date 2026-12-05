@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.core.telegram
 
+import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.Country
 import com.drdisagree.teledrive.domain.model.LinkMetadata
 import kotlinx.coroutines.flow.Flow
@@ -49,7 +50,7 @@ interface TelegramClient {
     /** Link metadata fetched by Telegram, so the device never calls the site. */
     suspend fun linkPreview(url: String, withImage: Boolean): LinkMetadata?
 
-    suspend fun renameStorageChannel(chatId: Long, label: String): String
+    suspend fun renameStorageChannel(chatId: Long, label: String, origin: DriveOrigin? = null): String
 
     /** Changes the title verbatim for a user-selected existing group. */
     suspend fun renameForumSupergroup(chatId: Long, title: String): String

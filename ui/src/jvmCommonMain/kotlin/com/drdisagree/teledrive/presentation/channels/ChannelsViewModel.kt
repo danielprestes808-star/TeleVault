@@ -17,6 +17,7 @@ import com.drdisagree.teledrive.resources.channels_existing_group_ready
 import com.drdisagree.teledrive.resources.message_created_drive
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.domain.model.DriveChannel
+import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.ExistingForum
 import com.drdisagree.teledrive.domain.repository.BackupRepository
 import com.drdisagree.teledrive.domain.repository.ChannelRepository
@@ -141,6 +142,9 @@ class ChannelsViewModel(
 
     fun switchTo(chatId: Long) =
         run(UiText.Resource(Res.string.channels_opening_drive)) { channelRepository.switchTo(chatId) }
+
+    fun setOrigin(chatId: Long, origin: DriveOrigin) =
+        run(UiText.Resource(Res.string.channels_renaming)) { channelRepository.setOrigin(chatId, origin) }
 
     fun rename(chatId: Long, label: String) = run(UiText.Resource(Res.string.channels_renaming)) {
         channelRepository.rename(chatId, label)

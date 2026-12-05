@@ -1114,4 +1114,20 @@
     <string name="about_update_installing">Baixando e verificando o instalador. O TeleVault fechará quando o instalador do Windows abrir.</string>
     <string name="about_update_install_failed">Não foi possível baixar, verificar ou abrir o instalador. Tente novamente ou abra a página da versão.</string>
     <string name="about_update_open_release">Abrir página da versão</string>
+    <string name="account_storage_title">Visão geral do armazenamento</string>
+    <string name="account_storage_active">Drive aberto: %1$s</string>
+    <string name="account_storage_refresh">Buscar drives desta conta</string>
+    <string name="account_storage_files">Arquivos neste drive</string>
+    <string name="account_storage_remote">Armazenado no Telegram</string>
+    <string name="account_storage_empty">Nenhum drive encontrado. Atualize ou abra Canais de armazenamento para adicionar um.</string>
+    <string name="account_storage_mobile">Backups do celular</string>
+    <string name="account_storage_pc">Backups do PC</string>
+    <string name="account_storage_other">Outros drives</string>
+    <string name="account_storage_drive_stats">%1$d arquivos · %2$s</string>
+    <string name="account_storage_open_to_index">Abra para carregar a lista de arquivos</string>
+    <string name="account_storage_open">Abrir arquivos</string>
+    <string name="account_storage_view">Ver drive</string>
+    <string name="account_storage_mark_mobile">Identificar como backup do celular</string>
+    <string name="account_storage_mark_pc">Identificar como backup do PC</string>
+    <string name="account_storage_no_device_drives">Nenhum drive nesta categoria ainda.</string>
 </resources>

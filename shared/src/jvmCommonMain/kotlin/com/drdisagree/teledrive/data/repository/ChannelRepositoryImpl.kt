@@ -10,6 +10,7 @@ import com.drdisagree.teledrive.data.local.dao.StorageChannelDao
 import com.drdisagree.teledrive.data.local.entity.StorageChannelEntity
 import com.drdisagree.teledrive.domain.model.AlbumPolicy
 import com.drdisagree.teledrive.domain.model.DriveChannel
+import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.ExistingForum
 import com.drdisagree.teledrive.domain.repository.ChannelRepository
 import com.drdisagree.teledrive.domain.repository.ExclusionRepository
@@ -222,10 +223,25 @@ class ChannelRepositoryImpl(
     }
 
     override suspend fun rename(chatId: Long, label: String): AppResult<Unit> = runTelegram {
-        val title = if (channelDao.byId(chatId)?.isImported == true) {
-            telegramClient.renameForumSupergroup(chatId, label.trim())
+        val channel = channelDao.byId(chatId)
+        val title = if (channel?.isImported == true) {
+            telegramClient.renameForumSupergroup(chatId, DriveOrigin.fromTitle(channel.title).tagged(label.trim()))
         } else {
             telegramClient.renameStorageChannel(chatId, label)
+        }
+        channelDao.setTitle(chatId, title)
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun originOf(chatId: Long): DriveOrigin =
+        channelDao.byId(chatId)?.let { DriveOrigin.fromTitle(it.title) } ?: DriveOrigin.UNCLASSIFIED
+
+    override suspend fun setOrigin(chatId: Long, origin: DriveOrigin): AppResult<Unit> = runTelegram {
+        val channel = channelDao.byId(chatId) ?: return@runTelegram AppResult.Failure(AppError.NotFound)
+        val title = if (channel.isImported) {
+            telegramClient.renameForumSupergroup(chatId, origin.tagged(DriveOrigin.visibleTitle(channel.title).take(110)))
+        } else {
+            telegramClient.renameStorageChannel(chatId, channel.title, origin)
         }
         channelDao.setTitle(chatId, title)
         AppResult.Success(Unit)

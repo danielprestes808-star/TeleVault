@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.domain.repository
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.domain.model.AlbumPolicy
 import com.drdisagree.teledrive.domain.model.DriveChannel
+import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.ExistingForum
 import kotlinx.coroutines.flow.Flow
 
@@ -30,6 +31,10 @@ interface ChannelRepository {
     suspend fun switchTo(chatId: Long, index: Boolean = true): AppResult<Unit>
 
     suspend fun rename(chatId: Long, label: String): AppResult<Unit>
+
+    suspend fun setOrigin(chatId: Long, origin: DriveOrigin): AppResult<Unit>
+
+    suspend fun originOf(chatId: Long): DriveOrigin
 
     suspend fun deleteRemotely(chatId: Long): AppResult<Unit>
 

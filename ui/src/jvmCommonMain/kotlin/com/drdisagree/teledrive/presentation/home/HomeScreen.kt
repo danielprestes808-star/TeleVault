@@ -188,6 +188,7 @@ fun HomeScreen(
     onOpenTransfers: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenChannels: () -> Unit,
+    onOpenActiveFiles: () -> Unit,
     onOpenDriveTool: (SettingsSectionType) -> Unit,
     onOpenCollection: (CollectionType) -> Unit,
     onOpenSearch: () -> Unit,
@@ -206,6 +207,9 @@ fun HomeScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val permissionRequester = LocalPermissionRequester.current
     val capabilities = LocalPlatformCapabilities.current
+    val accountDrives by viewModel.accountDrives.collectAsStateWithLifecycle()
+    val findingDrives by viewModel.findingDrives.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.refreshAccountDrives(reportError = false) }
 
     val lockedFiles by viewModel.lockedFilesPrompt.collectAsStateWithLifecycle()
     if (lockedFiles > 0) {
@@ -326,6 +330,16 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item(key = "account-storage") {
+                AccountStorageDashboard(
+                    state = state,
+                    drives = accountDrives,
+                    busy = findingDrives,
+                    onRefresh = { viewModel.refreshAccountDrives() },
+                    onOpenDrive = { viewModel.openAccountDrive(it, onOpenActiveFiles) },
+                    onTransfers = onOpenTransfers
+                )
+            }
             item(key = "drive-actions") {
                 DriveActions(
                     onOpenChannels = onOpenChannels,

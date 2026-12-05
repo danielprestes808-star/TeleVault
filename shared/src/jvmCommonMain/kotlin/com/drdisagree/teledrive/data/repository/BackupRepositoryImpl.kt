@@ -28,6 +28,7 @@ import com.drdisagree.teledrive.domain.model.BackupSessionStatus
 import com.drdisagree.teledrive.domain.model.BackupState
 import com.drdisagree.teledrive.domain.model.BackupTrigger
 import com.drdisagree.teledrive.domain.model.ExclusionType
+import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.FileCategory
 import com.drdisagree.teledrive.domain.model.TransferState
 import com.drdisagree.teledrive.domain.repository.BackupRepository
@@ -94,6 +95,13 @@ class BackupRepositoryImpl(
 
         val prefs = settingsRepository.preferences.first()
         val activeChatId = prefs.storageChatId
+        val origin = activeChatId?.let { channelRepository.originOf(it) }
+        if (computerChatId == null && origin == DriveOrigin.COMPUTER) {
+            return AppResult.Failure(AppError.UnsupportedOperation("Select a mobile drive before backing up this phone."))
+        }
+        if (computerChatId != null && origin == DriveOrigin.MOBILE) {
+            return AppResult.Failure(AppError.UnsupportedOperation("Select a PC drive before backing up this computer."))
+        }
         if (computerChatId != null &&
             (activeChatId != computerChatId || !channelRepository.supportsTopics(computerChatId))
         ) {
