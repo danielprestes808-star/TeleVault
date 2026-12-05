@@ -762,6 +762,27 @@ class TdLibTelegramClient(
             }
     }
 
+    override suspend fun listMediaSources(): List<TelegramMediaSource> {
+        awaitAuthorized()
+        val user = send(TdApi.GetMe())
+        val saved = send(TdApi.CreatePrivateChat(user.id, false))
+        val candidates = linkedSetOf<Long>()
+        for (chatList in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
+            loadEveryChat(chatList)
+            send(TdApi.GetChats(chatList, CHAT_LIST_LIMIT)).chatIds.forEach { candidates.add(it) }
+        }
+        return listOf(TelegramMediaSource(saved.id, saved.title, true)) +
+            candidates.filterNot { it == saved.id }.mapNotNull { chatId ->
+                val chat = send(TdApi.GetChat(chatId))
+                if (chat.hasProtectedContent) return@mapNotNull null
+                when (chat.type) {
+                    is TdApi.ChatTypeBasicGroup, is TdApi.ChatTypeSupergroup ->
+                        TelegramMediaSource(chat.id, chat.title, false)
+                    else -> null
+                }
+            }.sortedBy { it.title.lowercase() }
+    }
+
     override suspend fun listForumSupergroups(): List<StorageChannel> {
         awaitAuthorized()
         val candidates = LinkedHashSet<Long>()
@@ -1072,6 +1093,32 @@ class TdLibTelegramClient(
             false,
             TdApi.FormattedText(caption, emptyArray())
         )
+        return sendMediaCopy(chatId, null, content)
+    }
+
+    override suspend fun copyMediaMessage(
+        source: RemoteDocument,
+        chatId: Long,
+        caption: String,
+        topicId: Int?
+    ): RemoteDocument = sendMediaCopy(
+        chatId,
+        topicId,
+        TdApi.InputMessageForwarded(
+            source.chatId,
+            source.messageId,
+            false,
+            false,
+            0,
+            TdApi.MessageCopyOptions(true, true, TdApi.FormattedText(caption, emptyArray()), false)
+        )
+    )
+
+    private suspend fun sendMediaCopy(
+        chatId: Long,
+        topicId: Int?,
+        content: TdApi.InputMessageContent
+    ): RemoteDocument {
         val subscribed = CompletableDeferred<Unit>()
         val pendingMessageId = CompletableDeferred<Long>()
 
@@ -1089,7 +1136,7 @@ class TdLibTelegramClient(
             }
             subscribed.await()
             val pending: TdApi.Message =
-                paced { send(TdApi.SendMessage(chatId, null, null, null, null, content)) }
+                paced { send(TdApi.SendMessage(chatId, topicId?.let(::subjectTopic), null, null, null, content)) }
             pendingMessageId.complete(pending.id)
             outcome.await() ?: pending
         }

@@ -14,6 +14,10 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.drdisagree.teledrive.resources.telegram_sources_title
+import com.drdisagree.teledrive.resources.telegram_sources_subtitle
+import com.drdisagree.teledrive.resources.explorer_drive_title
+import com.drdisagree.teledrive.resources.explorer_drive_subtitle
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.settings_section_about_subtitle
 import com.drdisagree.teledrive.resources.settings_section_about_title
@@ -52,6 +56,16 @@ enum class SettingsSectionType(
         Res.string.settings_section_backup_title,
         Res.string.settings_section_backup_subtitle,
         Icons.Filled.CloudUpload
+    ),
+    TELEGRAM_SOURCES(
+        Res.string.telegram_sources_title,
+        Res.string.telegram_sources_subtitle,
+        Icons.Filled.CloudUpload
+    ),
+    EXPLORER_DRIVE(
+        Res.string.explorer_drive_title,
+        Res.string.explorer_drive_subtitle,
+        Icons.Filled.Computer
     ),
     CONNECT_DESKTOP(
         Res.string.settings_section_connect_desktop_title,

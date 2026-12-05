@@ -2,6 +2,7 @@
 package com.drdisagree.teledrive.presentation.settings
 
 import kotlinx.coroutines.launch
+import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -324,10 +325,18 @@ fun SettingsSectionScreen(
                     onOpenAlbums = onOpenAlbums
                 )
 
+                SettingsSectionType.TELEGRAM_SOURCES -> TelegramSourcesSection(
+                    driveId = state.preferences.storageChatId,
+                    encrypted = state.preferences.encryptFiles
+                )
+
                 SettingsSectionType.CONNECT_DESKTOP -> ConnectDesktopSection(
                     state = state,
                     viewModel = viewModel
                 )
+
+                SettingsSectionType.EXPLORER_DRIVE ->
+                    LocalPlatformScreens.current.ExplorerDrive(state.preferences.storageChatId)
 
                 SettingsSectionType.STORAGE -> StorageSection(
                     state = state,

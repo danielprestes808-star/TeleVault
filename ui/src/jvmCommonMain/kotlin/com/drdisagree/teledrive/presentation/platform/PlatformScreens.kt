@@ -5,6 +5,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 interface PlatformScreens {
 
+    val supportsExplorerDrive: Boolean get() = false
+
+    @Composable
+    fun ExplorerDrive(driveId: Long?) = Unit
+
     @Composable
     fun Preview(onBack: () -> Unit, onEditNote: (String, String) -> Unit)
 }

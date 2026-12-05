@@ -1072,4 +1072,26 @@
         <item>Bahasa Indonesia</item>
         <item>Italiano</item>
     </string-array>
+    <string name="telegram_sources_title">Sincronizar conversas do Telegram</string>
+    <string name="telegram_sources_subtitle">Importe arquivos de Mensagens Salvas, canais e grupos</string>
+    <string name="telegram_sources_description">Escolha as conversas. O Telegram copia os itens para a pasta Telegram neste drive sem baixá-los para o aparelho. As mensagens originais ficam onde estão.</string>
+    <string name="telegram_sources_encryption">Cópias no servidor ficam indisponíveis enquanto a criptografia de arquivos está ativada.</string>
+    <string name="telegram_sources_load">Carregar conversas</string>
+    <string name="telegram_sources_sync_now">Sincronizar agora</string>
+    <string name="telegram_sources_imported">Arquivos copiados: %1$d</string>
+    <string name="telegram_sources_failed">A sincronização foi interrompida. Os arquivos já copiados foram mantidos. Tente novamente para continuar.</string>
+    <string name="telegram_sources_saved">Mensagens Salvas</string>
+    <string name="explorer_drive_title">Unidade do Windows</string>
+    <string name="explorer_drive_description">Abra os arquivos do backup no Explorador. A unidade requer WinFsp e rclone.exe no PATH.</string>
+    <string name="explorer_drive_letter">Letra da unidade</string>
+    <string name="explorer_drive_mount">Montar unidade</string>
+    <string name="explorer_drive_unmount">Desmontar</string>
+    <string name="explorer_drive_open">Abrir no Explorador</string>
+    <string name="explorer_drive_wait">Montando a unidade…</string>
+    <string name="explorer_drive_failed">Não foi possível abrir a unidade. Confira o WinFsp e o rclone e escolha uma letra livre.</string>
+    <string name="explorer_drive_writable">Permitir alterações pelo Explorador</string>
+    <string name="explorer_drive_write_help">Copie novos arquivos para a fila de envio. Itens excluídos vão para a lixeira do TeleVault. A unidade não substitui arquivos nem move pastas entre locais.</string>
+    <string name="telegram_sources_automatic">Sincronizar automaticamente</string>
+    <string name="telegram_sources_automatic_help">Verifica as conversas selecionadas a cada 15 minutos enquanto o TeleVault está aberto.</string>
+    <string name="explorer_drive_subtitle">Monte uma letra de unidade e acesse arquivos pelo Explorador</string>
 </resources>

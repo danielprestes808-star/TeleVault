@@ -39,6 +39,7 @@ import com.drdisagree.teledrive.domain.repository.FileRepository
 import com.drdisagree.teledrive.domain.repository.SettingsRepository
 import com.drdisagree.teledrive.domain.repository.TransferRepository
 import com.drdisagree.teledrive.domain.repository.TrashRepository
+import com.drdisagree.teledrive.desktop.files.ExplorerMountController
 import com.drdisagree.teledrive.presentation.TeleDriveApp
 import com.drdisagree.teledrive.presentation.theme.systemDarkTheme
 import com.drdisagree.teledrive.resources.Res as SharedRes
@@ -99,7 +100,10 @@ fun main() {
             )
         }
         Window(
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = {
+                getKoin().get<ExplorerMountController>().close()
+                exitApplication()
+            },
             title = stringResource(SharedRes.string.app_name),
             icon = painterResource(Res.drawable.app_icon),
             state = windowState

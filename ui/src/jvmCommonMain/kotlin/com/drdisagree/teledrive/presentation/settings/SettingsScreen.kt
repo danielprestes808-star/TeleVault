@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.presentation.settings
 
+import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -75,7 +76,9 @@ fun SettingsScreen(
         ) {
             Spacer(Modifier.height(8.dp))
             val capabilities = LocalPlatformCapabilities.current
+            val supportsExplorer = LocalPlatformScreens.current.supportsExplorerDrive
             val hiddenSections = buildSet {
+                if (!supportsExplorer) add(SettingsSectionType.EXPLORER_DRIVE)
                 if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
                 if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
             }

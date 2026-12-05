@@ -1,0 +1,115 @@
+package com.drdisagree.teledrive.desktop.files
+
+import com.drdisagree.teledrive.core.crypto.StreamCrypto
+import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
+import com.drdisagree.teledrive.core.files.AppStoragePaths
+import com.drdisagree.teledrive.core.telegram.TelegramAuthState
+import com.drdisagree.teledrive.core.telegram.TelegramClient
+import com.drdisagree.teledrive.data.local.dao.FilePartDao
+import com.drdisagree.teledrive.domain.repository.FileRepository
+import com.drdisagree.teledrive.domain.repository.SettingsRepository
+import com.drdisagree.teledrive.domain.repository.TransferRepository
+import com.drdisagree.teledrive.domain.repository.TrashRepository
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+internal class ExplorerMountController(
+    private val files: FileRepository,
+    private val settings: SettingsRepository,
+    private val telegram: TelegramClient,
+    private val parts: FilePartDao,
+    private val crypto: StreamCrypto,
+    private val keys: WrappedKeyRepository,
+    private val transfers: TransferRepository,
+    private val trash: TrashRepository,
+    private val storage: AppStoragePaths
+) : AutoCloseable {
+    data class State(val letter: Char? = null, val ready: Boolean = false, val failed: Boolean = false)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mutableState = MutableStateFlow(State())
+    val state = mutableState.asStateFlow()
+    private var mount: ExplorerMount? = null
+
+    @Synchronized
+    fun mount(driveId: Long, letter: Char, writable: Boolean) {
+        if (mutableState.value.letter != null) return
+        mutableState.value = State(letter)
+        scope.launch {
+            val candidate = try {
+                ExplorerMount(driveId, files, settings, telegram, parts, crypto, keys, transfers, trash, storage, writable)
+            } catch (_: Exception) {
+                failPending(letter)
+                return@launch
+            }
+            val running = synchronized(this@ExplorerMountController) {
+                if (mutableState.value != State(letter) || mount != null) {
+                    candidate.close()
+                    return@launch
+                }
+                mount = candidate
+                try {
+                    candidate.start(letter)
+                } catch (_: Exception) {
+                    finish(candidate, failed = true)
+                    return@launch
+                }
+            }
+            val root = File("$letter:\\")
+            for (attempt in 1..100) {
+                if (!running.isAlive || root.isDirectory) break
+                delay(100)
+            }
+            if (!running.isAlive || !root.isDirectory) {
+                finish(candidate, failed = true)
+                return@launch
+            }
+            synchronized(this@ExplorerMountController) {
+                if (mount === candidate) mutableState.value = State(letter, ready = true)
+            }
+            while (running.isAlive) {
+                if (telegram.authState.value != TelegramAuthState.Ready ||
+                    settings.preferences.first().storageChatId != driveId
+                ) {
+                    finish(candidate, failed = false)
+                    return@launch
+                }
+                delay(500)
+            }
+            finish(candidate, failed = true)
+        }
+    }
+
+    @Synchronized
+    private fun failPending(letter: Char) {
+        if (mount == null && mutableState.value == State(letter)) mutableState.value = State(failed = true)
+    }
+
+    @Synchronized
+    private fun finish(candidate: ExplorerMount, failed: Boolean) {
+        if (mount !== candidate) return
+        mount = null
+        candidate.close()
+        mutableState.value = State(failed = failed)
+    }
+
+    @Synchronized
+    fun unmount() {
+        mount?.close()
+        mount = null
+        mutableState.value = State()
+    }
+
+    override fun close() {
+        scope.cancel()
+        unmount()
+    }
+}

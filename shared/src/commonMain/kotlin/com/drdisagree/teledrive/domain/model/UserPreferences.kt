@@ -67,5 +67,8 @@ data class UserPreferences(
     val skippedUpdateVersion: String = "",
 
     val proxyEnabled: Boolean = false,
-    val activeProxyId: String = ""
+    val activeProxyId: String = "",
+    val telegramSyncSources: Set<String> = emptySet(),
+    val telegramSyncAutomaticDrives: Set<String> = emptySet(),
+    val telegramSyncCursors: Set<String> = emptySet()
 )

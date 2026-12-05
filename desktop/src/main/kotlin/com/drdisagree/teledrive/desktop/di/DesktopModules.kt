@@ -66,6 +66,7 @@ import com.drdisagree.teledrive.desktop.files.DesktopFileImporter
 import com.drdisagree.teledrive.desktop.files.DesktopLocalCopyDeleter
 import com.drdisagree.teledrive.desktop.files.DesktopPendingShare
 import com.drdisagree.teledrive.desktop.files.DesktopStandardFolderPaths
+import com.drdisagree.teledrive.desktop.files.ExplorerMountController
 import com.drdisagree.teledrive.desktop.files.DesktopStoragePaths
 import com.drdisagree.teledrive.desktop.media.DesktopMediaMetadataExtractor
 import com.drdisagree.teledrive.desktop.media.DesktopThumbnailStore
@@ -103,6 +104,7 @@ val desktopModule = module {
         sharedUiModule
     )
 
+    singleOf(::ExplorerMountController)
     singleOf(::DesktopStoragePaths) bind AppStoragePaths::class
     single<CredentialCipher> {
         val os = System.getProperty("os.name").orEmpty().lowercase()

@@ -20,6 +20,7 @@ import com.drdisagree.teledrive.core.files.MimeTypes
 import com.drdisagree.teledrive.core.files.NoteStore
 import com.drdisagree.teledrive.core.media.MediaMetadataExtractor
 import com.drdisagree.teledrive.core.publish.PublishScheduler
+import com.drdisagree.teledrive.core.telegram.RemoteDocument
 import com.drdisagree.teledrive.core.telegram.TelegramClient
 import com.drdisagree.teledrive.core.telegram.TelegramDownloadEvent
 import com.drdisagree.teledrive.core.telegram.TelegramException
@@ -57,6 +58,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FileRepositoryImpl(
@@ -75,6 +78,80 @@ class FileRepositoryImpl(
     private val fileImporter: FileImporter,
     private val mediaMetadataExtractor: MediaMetadataExtractor
 ) : FileRepository {
+
+    private val telegramImportMutex = Mutex()
+
+    override suspend fun importTelegramMedia(
+        driveId: Long,
+        sourceName: String,
+        documents: List<RemoteDocument>
+    ): Int = telegramImportMutex.withLock {
+            val chatId = driveId
+            var imported = 0
+            for (document in documents) {
+                val preferences = settingsRepository.preferences.first()
+                check(preferences.storageChatId == chatId && !preferences.encryptFiles)
+                if (document.chatId == chatId) continue
+                val id = UUID.nameUUIDFromBytes(
+                    "telegram-import:$chatId:${document.chatId}:${document.messageId}".encodeToByteArray()
+                ).toString()
+                if (fileDao.byId(id) != null) continue
+
+                val root = telegramImportFolder(null, "Telegram", chatId)
+                val topicId = ensureFolderTopic(root)
+                check(topicId != null || !telegramClient.isForum(chatId))
+                val source = telegramImportFolder(root, sourceName, chatId)
+                val category = FileCategory.fromMimeType(document.mimeType)
+                val folderId = telegramImportFolder(source, when (category) {
+                    FileCategory.IMAGE -> "Fotos"
+                    FileCategory.VIDEO -> "Vídeos"
+                    FileCategory.AUDIO -> "Áudios"
+                    FileCategory.DOCUMENT -> "Documentos"
+                    FileCategory.ARCHIVE -> "Compactados"
+                    FileCategory.OTHER -> "Outros"
+                }, chatId)
+                val siblingNames = fileDao.namesInFolder(folderId)
+                val name = FileNameUtils.uniqueName(
+                    FileNameUtils.sanitize(document.fileName.ifBlank { "telegram_${document.messageId}" })
+                ) { candidate -> siblingNames.any { it.equals(candidate, ignoreCase = true) } }
+                val now = System.currentTimeMillis()
+                val entity = FileEntity(
+                    id = id,
+                    folderId = folderId,
+                    name = name,
+                    sizeBytes = document.sizeBytes,
+                    mimeType = document.mimeType,
+                    category = category,
+                    localPath = null,
+                    contentHash = null,
+                    chatId = chatId,
+                    messageId = null,
+                    remoteFileId = null,
+                    remoteUniqueId = null,
+                    backupState = BackupState.NONE,
+                    createdAt = document.dateSeconds * 1000L,
+                    modifiedAt = now,
+                    addedAt = now
+                )
+                when (val result = copyRemote(entity, document.remoteFileId, chatId, document, topicId)) {
+                    is AppResult.Success -> {
+                        fileDao.upsert(result.value)
+                        imported++
+                    }
+                    is AppResult.Failure -> error(result.error.toString())
+                }
+            }
+            imported
+        }
+
+    private suspend fun telegramImportFolder(parent: String?, name: String, chatId: Long): String {
+        check(activeChannel.id() == chatId)
+        val normalized = FileNameUtils.sanitize(name)
+        return folderDao.childrenOf(parent, chatId)
+            .firstOrNull { it.name.equals(normalized, ignoreCase = true) }?.id
+            ?: createFolder(parent, normalized).getOrNull()?.id
+            ?: error("Could not create the destination folder")
+    }
 
     override suspend fun resolveImportFolder(relativePath: String, parentId: String?): String? =
         if (relativePath.isBlank()) {
@@ -436,7 +513,9 @@ class FileRepositoryImpl(
     private suspend fun copyRemote(
         copy: FileEntity,
         remoteFileId: String,
-        chatId: Long
+        chatId: Long,
+        sourceMessage: RemoteDocument? = null,
+        topicId: Int? = null
     ): AppResult<FileEntity> = try {
         val manifest = RemoteFileManifest(
             fileId = copy.id,
@@ -456,13 +535,18 @@ class FileRepositoryImpl(
             height = copy.height,
             durationMs = copy.durationMs
         )
-        val document = telegramClient.copyDocument(
-            chatId = chatId,
-            remoteFileId = remoteFileId,
-            fileName = if (copy.isEncrypted) "${copy.id}.tde" else copy.name,
-            mimeType = if (copy.isEncrypted) "application/octet-stream" else copy.mimeType,
-            caption = manifestCodec.encode(manifest, copy.isEncrypted)
-        )
+        val caption = manifestCodec.encode(manifest, copy.isEncrypted)
+        val document = if (sourceMessage != null) {
+            telegramClient.copyMediaMessage(sourceMessage, chatId, caption, topicId)
+        } else {
+            telegramClient.copyDocument(
+                chatId = chatId,
+                remoteFileId = remoteFileId,
+                fileName = if (copy.isEncrypted) "${copy.id}.tde" else copy.name,
+                mimeType = if (copy.isEncrypted) "application/octet-stream" else copy.mimeType,
+                caption = caption
+            )
+        }
         AppResult.Success(
             copy.copy(
                 chatId = document.chatId,

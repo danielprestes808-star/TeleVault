@@ -1076,4 +1076,26 @@
         <item>Bahasa Indonesia</item>
         <item>Italiano</item>
     </string-array>
+    <string name="telegram_sources_title">Sync Telegram chats</string>
+    <string name="telegram_sources_subtitle">Import files from saved messages, channels and groups</string>
+    <string name="telegram_sources_description">Choose the chats to scan. Telegram copies the items into the Telegram folder in this drive without downloading them to your device. The original messages stay in place.</string>
+    <string name="telegram_sources_encryption">Server-side copies are unavailable while file encryption is enabled.</string>
+    <string name="telegram_sources_load">Load chats</string>
+    <string name="telegram_sources_sync_now">Sync now</string>
+    <string name="telegram_sources_imported">Files copied: %1$d</string>
+    <string name="telegram_sources_failed">Sync was interrupted. Files already copied are kept. Try again to continue.</string>
+    <string name="telegram_sources_saved">Saved Messages</string>
+    <string name="explorer_drive_title">Windows drive</string>
+    <string name="explorer_drive_description">Open your backed-up files in Explorer. The drive requires WinFsp and rclone.exe on PATH.</string>
+    <string name="explorer_drive_letter">Drive letter</string>
+    <string name="explorer_drive_mount">Mount drive</string>
+    <string name="explorer_drive_unmount">Unmount</string>
+    <string name="explorer_drive_open">Open in Explorer</string>
+    <string name="explorer_drive_wait">Mounting the drive…</string>
+    <string name="explorer_drive_failed">Could not open the drive. Check WinFsp and rclone, and choose a free drive letter.</string>
+    <string name="explorer_drive_writable">Allow changes from Explorer</string>
+    <string name="explorer_drive_write_help">Copy new files to queue uploads. Deleted items go to the TeleVault trash. Overwriting files and moving folders between locations are unavailable.</string>
+    <string name="telegram_sources_automatic">Sync automatically</string>
+    <string name="telegram_sources_automatic_help">Check selected chats every 15 minutes while TeleVault is open.</string>
+    <string name="explorer_drive_subtitle">Mount a drive letter and browse files in Explorer</string>
 </resources>

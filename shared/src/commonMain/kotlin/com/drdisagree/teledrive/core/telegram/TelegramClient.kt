@@ -20,6 +20,8 @@ interface TelegramClient {
     /** Forum supergroups already present in the account's main and archived chat lists. */
     suspend fun listForumSupergroups(): List<StorageChannel>
 
+    suspend fun listMediaSources(): List<TelegramMediaSource> = emptyList()
+
     /** Revalidates a user-selected chat and returns it only if it is a forum supergroup. */
     suspend fun getForumSupergroup(chatId: Long): StorageChannel
 
@@ -122,6 +124,14 @@ interface TelegramClient {
         mimeType: String,
         caption: String
     ): RemoteDocument
+
+    /** Copies supported media using Telegram's message-copy operation and a new caption. */
+    suspend fun copyMediaMessage(
+        source: RemoteDocument,
+        chatId: Long,
+        caption: String,
+        topicId: Int?
+    ): RemoteDocument = error("Telegram media copying is unsupported")
 
     /** Cancelling the collection cancels the download. */
     fun downloadDocument(remoteFileId: String): Flow<TelegramDownloadEvent>

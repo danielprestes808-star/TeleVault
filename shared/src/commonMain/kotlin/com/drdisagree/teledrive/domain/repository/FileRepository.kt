@@ -17,6 +17,13 @@ import kotlinx.coroutines.flow.Flow
 
 interface FileRepository {
 
+    /** Copies selected Telegram media into the active drive without a device download. */
+    suspend fun importTelegramMedia(
+        driveId: Long,
+        sourceName: String,
+        documents: List<com.drdisagree.teledrive.core.telegram.RemoteDocument>
+    ): Int = 0
+
     fun pagedFiles(spec: FileQuerySpec): Flow<PagingData<DriveFile>>
 
     fun pagedGallery(spec: FileQuerySpec): Flow<PagingData<GalleryEntry>>
