@@ -1129,7 +1129,7 @@
     <string name="account_storage_view">Ver drive</string>
     <string name="account_storage_mark_mobile">Identificar como backup do celular</string>
     <string name="account_storage_mark_pc">Identificar como backup do PC</string>
-    <string name="account_storage_no_device_drives">Nenhum drive nesta categoria ainda.</string>
+    <string name="account_storage_no_device_drives">Abra o TeleVault no aparelho que fez o backup e depois atualize esta lista.</string>
     <string name="telegram_sources_account_description">A seleção de conversas é compartilhada pelas Mensagens Salvas. Cada conversa é atribuída uma vez e só o aparelho que a selecionou copia arquivos novos.</string>
     <string name="telegram_sources_already">Já selecionadas nesta conta</string>
     <string name="telegram_sources_none_configured">Nenhuma conversa selecionada ainda.</string>

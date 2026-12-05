@@ -21,6 +21,10 @@ interface StorageChannelDao {
         AND backupState = 'BACKED_UP' AND trashedAt IS NULL""")
     fun latestBackedUpMessage(chatId: Long): Flow<Long?>
 
+    @Query("""SELECT DISTINCT chatId FROM backup_records WHERE chatId IS NOT NULL AND
+        (sourcePath LIKE '/storage/%' OR sourcePath LIKE '/sdcard/%' OR sourcePath LIKE 'content://%')""")
+    suspend fun phoneBackupDrives(): List<Long>
+
     @Query("SELECT MAX(backedUpAt) FROM backup_records WHERE chatId = :chatId")
     fun lastRecordedBackup(chatId: Long): Flow<Long?>
 

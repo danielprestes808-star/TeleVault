@@ -24,6 +24,7 @@ internal fun TelegramSourceSync() {
     val settings = koinInject<SettingsRepository>()
     val telegram = koinInject<TelegramClient>()
     val files = koinInject<FileRepository>()
+    val localChannels = koinInject<com.drdisagree.teledrive.data.local.dao.StorageChannelDao>()
     val registry = koinInject<AccountSyncRegistry>()
     val channels = koinInject<ChannelRepository>()
     val origin = if (LocalPlatformScreens.current.supportsComputerBackup) DriveOrigin.COMPUTER
@@ -40,11 +41,13 @@ internal fun TelegramSourceSync() {
         try {
             val account = registry.refresh()
             if (origin !in account.destinations) {
-                val active = channels.observeChannels().first().firstOrNull { it.isActive }
-                if (active != null && active.chatId !in account.destinations.values &&
-                    (active.origin == origin || active.isImported && active.origin == DriveOrigin.UNCLASSIFIED) &&
-                    channels.supportsTopics(active.chatId)
-                ) registry.selectDestination(origin, active.chatId)
+                val known = channels.observeChannels().first().filter { it.chatId !in account.destinations.values }
+                val previous = if (origin == DriveOrigin.MOBILE) localChannels.phoneBackupDrives() else emptyList()
+                val candidate = known.firstOrNull { it.isActive && it.chatId in previous }
+                    ?: known.singleOrNull { it.chatId in previous }
+                    ?: known.firstOrNull { it.isActive && (it.origin == origin ||
+                        it.origin == DriveOrigin.UNCLASSIFIED && (it.isImported || origin == DriveOrigin.MOBILE)) }
+                if (candidate != null) registry.selectDestination(origin, candidate.chatId)
             }
         } catch (error: CancellationException) {
             throw error

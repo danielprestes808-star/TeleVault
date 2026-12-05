@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface BackupDao {
 
+    @Query("UPDATE backup_records SET fileId = :keep WHERE chatId = :chatId AND fileId = :duplicate")
+    suspend fun redirectBackupRecords(chatId: Long, duplicate: String, keep: String)
+
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSession(session: BackupSessionEntity)
 

@@ -210,7 +210,12 @@ fun HomeScreen(
     val accountDrives by viewModel.accountDrives.collectAsStateWithLifecycle()
     val accountState by viewModel.accountState.collectAsStateWithLifecycle()
     val findingDrives by viewModel.findingDrives.collectAsStateWithLifecycle()
-    LaunchedEffect(viewModel) { viewModel.refreshAccountDrives(reportError = false) }
+    LaunchedEffect(viewModel, accountState.destinations) {
+        while (true) {
+            viewModel.refreshAccountDrives(reportError = false)
+            kotlinx.coroutines.delay(15 * 60 * 1000L)
+        }
+    }
 
     val lockedFiles by viewModel.lockedFilesPrompt.collectAsStateWithLifecycle()
     if (lockedFiles > 0) {

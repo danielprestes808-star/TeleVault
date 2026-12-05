@@ -1133,7 +1133,7 @@
     <string name="account_storage_view">View drive</string>
     <string name="account_storage_mark_mobile">Mark as phone backup</string>
     <string name="account_storage_mark_pc">Mark as PC backup</string>
-    <string name="account_storage_no_device_drives">No drives in this category yet.</string>
+    <string name="account_storage_no_device_drives">Open TeleVault on the device that made the backup, then refresh this list.</string>
     <string name="telegram_sources_account_description">Chat selection is shared through Saved Messages. A conversation is assigned once, and only the device that selected it copies new files.</string>
     <string name="telegram_sources_already">Already selected on this account</string>
     <string name="telegram_sources_none_configured">No conversations selected yet.</string>

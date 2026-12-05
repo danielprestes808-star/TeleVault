@@ -49,6 +49,16 @@ class ChannelRepositoryImpl(
             ?: return@runTelegram AppResult.Failure(
                 AppError.TelegramError(DISCOVERY_TIMEOUT_CODE, "Telegram did not respond")
             )
+        val found = remote.mapTo(mutableSetOf()) { it.chatId }
+        for (id in accountRegistry?.state?.value?.destinations?.values.orEmpty()) {
+            if (id in found || channelDao.byId(id) != null) continue
+            val registered = com.drdisagree.teledrive.core.common.runCatchingCancellable {
+                telegramClient.getForumSupergroup(id)
+            }.getOrNull() ?: continue
+            channelDao.upsert(StorageChannelEntity(chatId = id, title = registered.title,
+                remoteFileCount = registered.documentCount, isImported = true,
+                addedAt = System.currentTimeMillis(), lastOpenedAt = 0))
+        }
         val now = System.currentTimeMillis()
         for (channel in remote) {
             val known = channelDao.byId(channel.chatId)
@@ -94,12 +104,13 @@ class ChannelRepositoryImpl(
      * known drive is found.
      */
     private suspend fun discoverChannels(): List<StorageChannel>? {
-        val knownIds = channelDao.all().map { it.chatId }
+        val confirmed = accountRegistry?.state?.value?.destinations?.values.orEmpty().toSet()
+        val knownIds = channelDao.all().filterNot { it.isImported || it.chatId in confirmed }.map { it.chatId }
         val found = withTimeoutOrNull(DISCOVERY_BUDGET_MS.milliseconds) {
             var pass: List<StorageChannel> = emptyList()
             repeat(DISCOVERY_ATTEMPTS) { attempt ->
                 pass = telegramClient.listStorageChannels(knownIds)
-                if (pass.isNotEmpty() && pass.map { it.chatId }.containsAll(knownIds)) {
+                if ((pass.isNotEmpty() || confirmed.isNotEmpty()) && pass.map { it.chatId }.containsAll(knownIds)) {
                     return@withTimeoutOrNull pass
                 }
                 if (attempt < DISCOVERY_ATTEMPTS - 1) delay(DISCOVERY_RETRY_MS.milliseconds)

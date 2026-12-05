@@ -123,17 +123,31 @@ class HomeViewModel(
     private val _findingDrives = MutableStateFlow(false)
     val findingDrives: StateFlow<Boolean> = _findingDrives.asStateFlow()
 
+    private var indexJob: kotlinx.coroutines.Job? = null
+
     fun refreshAccountDrives(reportError: Boolean = true) {
         if (_findingDrives.value) return
         _findingDrives.value = true
         viewModelScope.launch {
             try {
+                val selected = accountRegistry.refresh().destinations.values.toSet()
                 val result = channelRepository.refresh()
                 when (result) {
                     is AppResult.Success -> {
                         val known = result.value.map { it.chatId }.toSet()
-                        val selected = accountRegistry.refresh().destinations.values.toSet()
                         for (chatId in selected - known) channelRepository.useExistingForum(chatId)
+                        indexJob?.cancel()
+                        indexJob = viewModelScope.launch {
+                            for (chatId in selected) {
+                                val indexed = runCatchingCancellable { syncRepository.indexBackupDrive(chatId) }
+                                val result = indexed.getOrNull()
+                                if (reportError && result is AppResult.Failure) {
+                                    _messages.tryEmit(result.error.toUiText())
+                                } else if (reportError && indexed.isFailure) {
+                                    _messages.tryEmit(UiText.Resource(Res.string.telegram_sources_failed))
+                                }
+                            }
+                        }
                     }
                     is AppResult.Failure -> if (reportError) _messages.tryEmit(result.error.toUiText())
                 }

@@ -7,6 +7,8 @@ import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.UserPreferences
 import com.drdisagree.teledrive.domain.repository.SettingsRepository
 import com.drdisagree.teledrive.domain.repository.FileRepository
+import com.drdisagree.teledrive.data.local.dao.FileDao
+import com.drdisagree.teledrive.domain.repository.SyncRepository
 import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +32,9 @@ data class AccountSyncState(
 /** Saved Messages is the account-wide source of truth. Each source has one owning installation. */
 class AccountSyncRegistry(
     private val telegram: TelegramClient,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    private val index: SyncRepository? = null,
+    private val fileDao: FileDao? = null
 ) {
     private val lock = Mutex()
     private val copying = Mutex()
@@ -82,6 +86,11 @@ class AccountSyncRegistry(
     ) = copying.withLock {
         val account = refresh()
         val deviceId = settings.preferences.first().telegramSyncDeviceId
+        if (available.any { account.sources[it.chatId]?.let { source ->
+                source.driveId == driveId && source.deviceId == deviceId && source.cursor == null
+            } == true } && index != null) {
+            check(index.indexBackupDrive(driveId).isSuccess) { "Could not read the destination before copying" }
+        }
         for (conversation in available) {
             val source = account.sources[conversation.chatId] ?: continue
             if (source.driveId != driveId || source.deviceId != deviceId) continue
@@ -91,7 +100,13 @@ class AccountSyncRegistry(
             do {
                 val page = telegram.fetchDocuments(source.sourceId, cursor, 50)
                 val newItems = page.documents.filter { it.messageId > previous }
-                onCopied(files.importTelegramMedia(driveId, conversation.title, newItems))
+                val remoteIds = newItems.map { it.uniqueFileId }.filter(String::isNotBlank).distinct()
+                val alreadyStored = if (remoteIds.isEmpty()) mutableSetOf<String?>() else
+                    fileDao?.byRemoteUniqueIds(remoteIds).orEmpty()
+                        .filter { it.chatId == driveId && it.messageId != null && it.trashedAt == null }
+                        .mapTo(mutableSetOf()) { it.remoteUniqueId }
+                val missing = newItems.filter { it.uniqueFileId.isBlank() || alreadyStored.add(it.uniqueFileId) }
+                onCopied(files.importTelegramMedia(driveId, conversation.title, missing))
                 newest = maxOf(newest, newItems.maxOfOrNull { it.messageId } ?: 0L)
                 val next = page.nextFromMessageId
                 if (next <= previous || next == cursor) break

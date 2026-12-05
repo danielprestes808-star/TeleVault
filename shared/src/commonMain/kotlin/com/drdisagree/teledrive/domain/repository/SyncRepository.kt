@@ -15,6 +15,8 @@ interface SyncRepository {
      * Safe after a local wipe: rows whose message vanished become local-only, missing documents are
      * inserted.
      */
+    suspend fun indexBackupDrive(chatId: Long): AppResult<SyncStats>
+
     suspend fun fullResync(): AppResult<SyncStats>
 
     suspend fun incrementalSync(): AppResult<SyncStats>

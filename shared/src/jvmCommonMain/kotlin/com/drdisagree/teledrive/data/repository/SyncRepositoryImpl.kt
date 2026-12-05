@@ -83,6 +83,9 @@ class SyncRepositoryImpl(
     override suspend fun fullResync(): AppResult<SyncStats> =
         runSync(incremental = false)
 
+    override suspend fun indexBackupDrive(chatId: Long): AppResult<SyncStats> =
+        runSync(incremental = false, quiet = true, requestedChat = chatId)
+
     override suspend fun incrementalSync(): AppResult<SyncStats> =
         runSync(incremental = true)
 
@@ -102,7 +105,7 @@ class SyncRepositoryImpl(
      * Root folders created before topics existed, or rebuilt by a sync, get their topic here.
      * Topics Telegram already has are adopted by name instead of duplicated.
      */
-    private suspend fun ensureFolderTopics(chatId: Long? = null): Int {
+    private suspend fun ensureFolderTopics(chatId: Long? = null, createMissing: Boolean = true): Int {
         val channelId = chatId ?: activeChannel.id() ?: return 0
         val forum = try {
             telegramClient.isForum(channelId)
@@ -158,6 +161,7 @@ class SyncRepositoryImpl(
             if (rootIndex >= 0) roots[rootIndex] = folder
         }
 
+        if (!createMissing) return linked
         for (folder in roots) {
             if (folder.topicId != null) continue
             val topic = try {
@@ -183,7 +187,8 @@ class SyncRepositoryImpl(
 
     private suspend fun runSync(
         incremental: Boolean,
-        quiet: Boolean = false
+        quiet: Boolean = false,
+        requestedChat: Long? = null
     ): AppResult<SyncStats> =
         syncMutex.withLock {
             if (!quiet) {
@@ -191,11 +196,11 @@ class SyncRepositoryImpl(
                 _indexedSoFar.value = 0
             }
             try {
-                doSync(incremental, quiet).also { result ->
-                    if (!incremental && result is AppResult.Success) {
+                doSync(incremental, quiet, requestedChat).also { result ->
+                    if (requestedChat == null && !incremental && result is AppResult.Success) {
                         lastFullSyncAt = System.currentTimeMillis()
                     }
-                    if (result is AppResult.Success) {
+                    if (requestedChat == null && result is AppResult.Success) {
                         try {
                             ensureFolderTopics()
                         } catch (e: CancellationException) {
@@ -223,12 +228,13 @@ class SyncRepositoryImpl(
 
     private suspend fun doSync(
         incremental: Boolean,
-        quiet: Boolean
+        quiet: Boolean,
+        requestedChat: Long? = null
     ): AppResult<SyncStats> {
         val prefs = settingsRepository.preferences.first()
-        val chatId = telegramClient.ensureStorageChat(prefs.storageChatId)
-        channelOwnership.claimUnowned(chatId)
-        if (chatId != prefs.storageChatId) {
+        val chatId = requestedChat ?: telegramClient.ensureStorageChat(prefs.storageChatId)
+        if (requestedChat == null) channelOwnership.claimUnowned(chatId)
+        if (requestedChat == null && chatId != prefs.storageChatId) {
             prefs.storageChatId?.let { previous -> forgetChat(previous) }
             settingsRepository.update { it.copy(storageChatId = chatId) }
         }
@@ -236,14 +242,14 @@ class SyncRepositoryImpl(
         var fromSnapshot = 0
         if (!incremental) {
             if (folderDao.pendingPublishCount() > 0) publishScheduler.kick()
-            runCatching { folderStateSynchronizer.pull() }
+            runCatching { folderStateSynchronizer.pull(requestedChat) }
                 .onFailure { SafeLog.w(TAG, "Folder state pull failed", it) }
             folderMerger.mergeDuplicates(chatId)
             if (folderDao.pendingPublishCount() > 0) publishScheduler.kick()
-            if (fileDao.fileCount(chatId) == 0) fromSnapshot = applySnapshot(chatId, quiet)
+            if (requestedChat == null && fileDao.fileCount(chatId) == 0) fromSnapshot = applySnapshot(chatId, quiet)
         }
         val linkedTopics = try {
-            ensureFolderTopics(chatId)
+            ensureFolderTopics(chatId, createMissing = requestedChat == null)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -273,6 +279,7 @@ class SyncRepositoryImpl(
         var fromMessageId = 0L
         var pages = 0
 
+        var exhausted = false
         while (pages++ < MAX_PAGES) {
             val page = try {
                 telegramClient.fetchDocuments(chatId, fromMessageId, PAGE_SIZE)
@@ -284,7 +291,7 @@ class SyncRepositoryImpl(
                 throw e
             }
             SafeLog.d(TAG, "Sync page ${page.documents.size} documents")
-            if (page.documents.isEmpty() && page.nextFromMessageId == 0L) break
+
 
             var reachedKnown = false
             val known = existingForPage(page.documents)
@@ -322,20 +329,56 @@ class SyncRepositoryImpl(
                     partial = true
                 )
             }
-            if (page.nextFromMessageId == 0L) break
+            if (page.nextFromMessageId == 0L) {
+                exhausted = true
+                break
+            }
+            if (page.nextFromMessageId == fromMessageId) break
             fromMessageId = page.nextFromMessageId
         }
 
         if (captionRepairsQueued.size > repairsBefore) publishScheduler.kick()
         val result = finishSync(
             chatId, seenMessageIds, mappedBeforeScan, inserted, updated, locked,
-            partial = incremental
+            partial = incremental || !exhausted
         )
-        if (!incremental) {
+        if (!incremental && exhausted) archiveConfirmedCopies(chatId, channelDocuments)
+        if (!incremental && exhausted && requestedChat == null) {
             runCatching { indexSnapshot.refresh(chatId, channelDocuments, snapshots) }
                 .onFailure { SafeLog.w(TAG, "Index snapshot refresh failed", it) }
         }
         return result
+    }
+
+    private suspend fun archiveConfirmedCopies(chatId: Long, documents: List<RemoteDocument>) {
+        // Only TeleVault manifests identify app-owned files. Keep the oldest confirmed message.
+        val groups = documents.asSequence().filter { it.chatId == chatId }.distinctBy { it.messageId }
+            .mapNotNull { document ->
+                val manifest = manifestCodec.decode(document.caption) ?: return@mapNotNull null
+                if (manifest.isPart || manifest.trashedAt != null) return@mapNotNull null
+                val identity = manifest.contentHash?.takeIf { SHA256.matches(it) }?.let { "hash:$it" }
+                    ?: document.uniqueFileId.takeIf { it.isNotBlank() }?.let { "telegram:$it" }
+                    ?: return@mapNotNull null
+                (identity to manifest.sizeBytes) to (document.messageId to manifest.fileId)
+            }.groupBy({ it.first }, { it.second })
+        var changed = false
+        for (copies in groups.values.filter { it.size > 1 }) {
+            database.inImmediateTransaction {
+                val live = copies.sortedBy { it.first }.mapNotNull { (messageId, id) ->
+                    fileDao.byId(id)?.takeIf { it.chatId == chatId && it.messageId == messageId &&
+                        it.trashedAt == null && !it.pendingPublish && it.partCount <= 1 }
+                }
+                val keep = live.firstOrNull() ?: return@inImmediateTransaction
+                if (keep.messageId != copies.minOf { it.first }) return@inImmediateTransaction
+                for (duplicate in live.drop(1)) {
+                    database.backupDao().redirectBackupRecords(chatId, duplicate.id, keep.id)
+                    fileDao.moveToTrash(listOf(duplicate.id), System.currentTimeMillis())
+                    fileDao.markPendingPublish(listOf(duplicate.id))
+                    changed = true
+                }
+            }
+        }
+        if (changed) publishScheduler.kick()
     }
 
     private suspend fun applySnapshot(chatId: Long, quiet: Boolean): Int {
@@ -547,7 +590,7 @@ class SyncRepositoryImpl(
             }
         }
         // A message posted in a topic belongs to that folder even when its manifest lost the id.
-        if (topicId != null) {
+        if (topicId != null && manifest.folderPath.trim('/').indexOf('/') < 0) {
             folderDao.byTopic(chatId, topicId)?.let { folder ->
                 cache[manifest.folderPath] = folder.id
                 return folder.id
@@ -751,6 +794,7 @@ class SyncRepositoryImpl(
         private const val TAG = "SyncRepository"
         private const val KEY_BACKUP_MARKER = "#teledrive-keybackup"
         private const val ICON_MARKER = "#teledrive-icon"
+        private val SHA256 = Regex("[0-9a-fA-F]{64}")
         private const val PAGE_SIZE = 100
         private const val MAX_PAGES = 2000
         private const val CATCH_UP_INTERVAL_MS = 60_000L

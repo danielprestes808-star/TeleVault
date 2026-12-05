@@ -148,7 +148,7 @@ private fun DriveGroup(
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(title, style = MaterialTheme.typography.titleMedium)
         }
-        if (drives.isEmpty()) {
+        if (drives.isEmpty() && !busy) {
             Text(
                 stringResource(Res.string.account_storage_no_device_drives),
                 modifier = Modifier.padding(start = 32.dp, bottom = 4.dp),

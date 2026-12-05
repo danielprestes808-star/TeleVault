@@ -120,16 +120,16 @@ class FolderStateSynchronizer(
     }
 
     /** Never publishes, so applying other devices' changes cannot echo back. */
-    suspend fun pull(): Int = mutex.withLock {
+    suspend fun pull(requestedChat: Long? = null): Int = mutex.withLock {
         if (folderDao.pendingPublishCount() > 0) return@withLock 0
-        val chatId = storageChatId()
+        val chatId = requestedChat ?: storageChatId()
         var remote: RemoteFolderState? = null
         for (document in findStateDocuments(chatId)) {
             val read = read(document) as? RemoteFolderRead.Ok ?: continue
             remote = combined(remote, read.state)
         }
         val found = remote ?: return@withLock 0
-        indexMessageId = found.indexMessageId
+        if (requestedChat == null) indexMessageId = found.indexMessageId
         applyLocally(chatId, merged(chatId, found))
     }
 
