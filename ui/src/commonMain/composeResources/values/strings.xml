@@ -1155,4 +1155,8 @@
     <string name="telegram_sources_synced_elsewhere">Already synced on another device · %1$s</string>
     <string name="channels_account_destinations">Backup destinations for this account</string>
     <string name="channels_destination_missing">None selected</string>
+    <string name="backup_media_action">Photos and videos</string>
+    <string name="explorer_mounted">Drive %1$s: mounted. Closing the window minimizes TeleVault.</string>
+    <string name="explorer_options">Drive %1$s: · Options</string>
+    <string name="explorer_write_paused">To edit files in Explorer, reopen the mounted backup in TeleVault.</string>
 </resources>

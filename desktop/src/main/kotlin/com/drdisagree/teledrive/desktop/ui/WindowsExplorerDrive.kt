@@ -34,25 +34,36 @@ internal fun WindowsExplorerDrive(driveId: Long?) {
     val state by controller.state.collectAsStateWithLifecycle()
     var writable by remember(driveId) { mutableStateOf(false) }
     var letter by remember { mutableStateOf("T") }
+    var showOptions by remember { mutableStateOf(false) }
     var openFailed by remember { mutableStateOf(false) }
 
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(Res.string.explorer_drive_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(Res.string.explorer_drive_description))
-        OutlinedTextField(
-            value = state.letter?.toString() ?: letter,
-            onValueChange = { letter = it.uppercase().filter { character -> character in 'D'..'Z' }.takeLast(1) },
-            label = { Text(stringResource(Res.string.explorer_drive_letter)) },
-            enabled = state.letter == null,
-            singleLine = true
-        )
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Switch(checked = writable, onCheckedChange = { writable = it }, enabled = state.letter == null)
-            Text(stringResource(Res.string.explorer_drive_writable))
+        if (state.ready) {
+            Text(stringResource(Res.string.explorer_mounted, state.letter.toString()), style = MaterialTheme.typography.titleMedium)
         }
-        if (writable) Text(stringResource(Res.string.explorer_drive_write_help))
+        if (state.ready && state.writable && driveId != state.driveId) {
+            Text(stringResource(Res.string.explorer_write_paused))
+        }
+        if (state.letter == null) {
+            TextButton(onClick = { showOptions = !showOptions }) {
+                Text(stringResource(Res.string.explorer_options, letter))
+            }
+            if (showOptions) {
+                OutlinedTextField(
+                    value = letter,
+                    onValueChange = { letter = it.uppercase().filter { character -> character in 'D'..'Z' }.takeLast(1) },
+                    label = { Text(stringResource(Res.string.explorer_drive_letter)) },
+                    singleLine = true
+                )
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Switch(checked = writable, onCheckedChange = { writable = it })
+                    Text(stringResource(Res.string.explorer_drive_writable))
+                }
+                if (writable) Text(stringResource(Res.string.explorer_drive_write_help))
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.letter == null) {
                 Button(

@@ -101,8 +101,13 @@ fun main() {
         }
         Window(
             onCloseRequest = {
-                getKoin().get<ExplorerMountController>().close()
-                exitApplication()
+                val controller = getKoin().get<ExplorerMountController>()
+                if (controller.state.value.letter != null) {
+                    windowState.isMinimized = true
+                } else {
+                    controller.close()
+                    exitApplication()
+                }
             },
             title = stringResource(SharedRes.string.app_name),
             icon = painterResource(Res.drawable.app_icon),

@@ -5,6 +5,8 @@ import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
 import com.drdisagree.teledrive.core.files.AppStoragePaths
 import com.drdisagree.teledrive.core.telegram.TelegramAuthState
 import com.drdisagree.teledrive.core.telegram.TelegramClient
+import com.drdisagree.teledrive.data.local.dao.FileDao
+import com.drdisagree.teledrive.data.local.dao.FolderDao
 import com.drdisagree.teledrive.data.local.dao.FilePartDao
 import com.drdisagree.teledrive.domain.repository.FileRepository
 import com.drdisagree.teledrive.domain.repository.SettingsRepository
@@ -18,7 +20,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal class ExplorerMountController(
@@ -26,13 +27,15 @@ internal class ExplorerMountController(
     private val settings: SettingsRepository,
     private val telegram: TelegramClient,
     private val parts: FilePartDao,
+    private val documentsDao: FileDao,
+    private val foldersDao: FolderDao,
     private val crypto: StreamCrypto,
     private val keys: WrappedKeyRepository,
     private val transfers: TransferRepository,
     private val trash: TrashRepository,
     private val storage: AppStoragePaths
 ) : AutoCloseable {
-    data class State(val letter: Char? = null, val ready: Boolean = false, val failure: MountFailure? = null)
+    data class State(val letter: Char? = null, val ready: Boolean = false, val driveId: Long? = null, val writable: Boolean = false, val failure: MountFailure? = null)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutableState = MutableStateFlow(State())
@@ -45,7 +48,7 @@ internal class ExplorerMountController(
         mutableState.value = State(letter)
         scope.launch {
             val candidate = try {
-                ExplorerMount(driveId, files, settings, telegram, parts, crypto, keys, transfers, trash, storage, writable)
+                ExplorerMount(driveId, files, settings, telegram, parts, documentsDao, foldersDao, crypto, keys, transfers, trash, storage, writable)
             } catch (_: Exception) {
                 failPending(letter)
                 return@launch
@@ -73,11 +76,10 @@ internal class ExplorerMountController(
                 return@launch
             }
             synchronized(this@ExplorerMountController) {
-                if (mount === candidate) mutableState.value = State(letter, ready = true)
+                if (mount === candidate) mutableState.value = State(letter, ready = true, driveId = driveId, writable = writable)
             }
             while (running.isAlive) {
-                if (telegram.authState.value != TelegramAuthState.Ready ||
-                    settings.preferences.first().storageChatId != driveId
+                if (telegram.authState.value != TelegramAuthState.Ready
                 ) {
                     finish(candidate, null)
                     return@launch

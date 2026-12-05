@@ -1151,4 +1151,8 @@
     <string name="telegram_sources_synced_elsewhere">Já sincronizada em outro aparelho · %1$s</string>
     <string name="channels_account_destinations">Destinos de backup desta conta</string>
     <string name="channels_destination_missing">Nenhum selecionado</string>
+    <string name="backup_media_action">Fotos e vídeos</string>
+    <string name="explorer_mounted">Unidade %1$s: montada. Fechar a janela minimiza o TeleVault.</string>
+    <string name="explorer_options">Unidade %1$s: · Opções</string>
+    <string name="explorer_write_paused">Para editar arquivos pelo Explorador, volte ao backup montado no TeleVault.</string>
 </resources>

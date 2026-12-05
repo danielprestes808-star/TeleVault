@@ -8,6 +8,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,8 +113,6 @@ import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
 import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
 import com.drdisagree.teledrive.presentation.settings.SettingsSectionType
 import com.drdisagree.teledrive.resources.common_storage_channels
-import com.drdisagree.teledrive.resources.home_drive_actions
-import com.drdisagree.teledrive.resources.home_manage_drives
 import com.drdisagree.teledrive.resources.nav_home
 import androidx.compose.material.icons.filled.Storage
 import com.drdisagree.teledrive.presentation.preview.PreviewSequence
@@ -189,6 +188,7 @@ fun HomeScreen(
     onOpenTrash: () -> Unit,
     onOpenChannels: () -> Unit,
     onOpenActiveFiles: () -> Unit,
+    onOpenBackupMedia: (String) -> Unit,
     onOpenDriveTool: (SettingsSectionType) -> Unit,
     onOpenCollection: (CollectionType) -> Unit,
     onOpenSearch: () -> Unit,
@@ -339,6 +339,7 @@ fun HomeScreen(
                     busy = findingDrives,
                     onRefresh = { viewModel.refreshAccountDrives() },
                     onOpenDrive = { viewModel.openAccountDrive(it, onOpenActiveFiles) },
+                    onOpenMedia = { id, title -> viewModel.openAccountDrive(id) { onOpenBackupMedia(title) } },
                     onTransfers = onOpenTransfers
                 )
             }
@@ -513,30 +514,14 @@ private fun DriveActions(
         if (platform.supportsExplorerDrive) add(SettingsSectionType.EXPLORER_DRIVE)
         add(SettingsSectionType.TELEGRAM_SOURCES)
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(Res.string.home_drive_actions),
-            style = MaterialTheme.typography.titleMedium
-        )
-        GroupedList(horizontalPadding = 0.dp) {
-            for (tool in tools) {
-                add {
-                    CollectionRow(
-                        icon = tool.icon,
-                        title = stringResource(tool.titleRes),
-                        subtitle = stringResource(tool.subtitleRes),
-                        onClick = { onOpenDriveTool(tool) }
-                    )
-                }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        tools.forEach { tool ->
+            TextButton(onClick = { onOpenDriveTool(tool) }) {
+                Text(stringResource(tool.titleRes))
             }
-            add {
-                CollectionRow(
-                    icon = Icons.Filled.Storage,
-                    title = stringResource(Res.string.common_storage_channels),
-                    subtitle = stringResource(Res.string.home_manage_drives),
-                    onClick = onOpenChannels
-                )
-            }
+        }
+        TextButton(onClick = onOpenChannels) {
+            Text(stringResource(Res.string.common_storage_channels))
         }
     }
 }

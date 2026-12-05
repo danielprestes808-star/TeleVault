@@ -6,6 +6,7 @@ import com.drdisagree.teledrive.domain.model.BackupState
 import com.drdisagree.teledrive.domain.model.DriveFile
 import com.drdisagree.teledrive.domain.model.FileCategory
 import com.drdisagree.teledrive.domain.model.UserPreferences
+import com.drdisagree.teledrive.data.mapper.toEntity
 import java.lang.reflect.Proxy
 import java.net.URI
 import java.net.http.HttpClient
@@ -22,7 +23,7 @@ import org.junit.Test
 
 class ExplorerMountTest {
     @Test
-    fun `lists files and serves byte ranges only for the active drive`() {
+    fun `mounted drive remains readable after browsing another drive and blocks writes`() {
         val local = Files.createTempFile("televault-dav-test", ".txt")
         try {
             Files.writeString(local, "0123456789")
@@ -49,6 +50,8 @@ class ExplorerMountTest {
                 telegram = fake { name ->
                     if (name == "getAuthState") MutableStateFlow(TelegramAuthState.Ready) else error(name)
                 },
+                documentsDao = fake { flowOf(listOf(file.toEntity())) },
+                foldersDao = fake { flowOf(emptyList<Any>()) },
                 parts = fake { error(it) },
                 crypto = StreamCrypto(),
                 keys = fake { error(it) },
@@ -69,7 +72,8 @@ class ExplorerMountTest {
                 assertEquals("bytes 2-5/10", range.headers().firstValue("Content-Range").orElseThrow())
                 assertEquals(416, request(document, "GET", "bytes=30-").statusCode())
                 preferences.value = UserPreferences(storageChatId = 43)
-                assertEquals(403, request(document, "GET").statusCode())
+                assertEquals("0123456789", request(document, "GET").body())
+                assertEquals(403, request(document, "DELETE").statusCode())
             }
             if (System.getenv("TELEVAULT_TEST_WIN_MOUNT") == "1") {
                 preferences.value = UserPreferences(storageChatId = 42)
@@ -82,6 +86,10 @@ class ExplorerMountTest {
                         Thread.sleep(100)
                     }
                     assertTrue("WinFsp drive was not mounted", Files.isDirectory(root))
+                    assertEquals("0123456789", Files.readString(root.resolve(file.name)))
+                    preferences.value = UserPreferences(storageChatId = 43)
+                    Thread.sleep(11_000) // Outlast the directory cache before reading again.
+                    assertTrue(process.isAlive)
                     assertEquals("0123456789", Files.readString(root.resolve(file.name)))
                 }
             }

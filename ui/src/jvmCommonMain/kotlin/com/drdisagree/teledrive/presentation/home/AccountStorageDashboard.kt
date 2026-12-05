@@ -43,6 +43,7 @@ internal fun AccountStorageDashboard(
     selected: Map<DriveOrigin, Long>,
     busy: Boolean,
     onRefresh: () -> Unit,
+    onOpenMedia: (Long, String) -> Unit,
     onOpenDrive: (Long) -> Unit,
     onTransfers: () -> Unit
 ) {
@@ -104,7 +105,7 @@ internal fun AccountStorageDashboard(
                         DriveOrigin.COMPUTER -> Res.string.account_storage_pc to Icons.Filled.Computer
                         DriveOrigin.UNCLASSIFIED -> Res.string.account_storage_other to Icons.Filled.Storage
                     }
-                    DriveGroup(stringResource(label), icon, matches, chosen, busy, onOpenDrive)
+                    DriveGroup(stringResource(label), icon, matches, chosen, busy, onOpenMedia, onOpenDrive)
                 }
             }
         }
@@ -129,6 +130,7 @@ private fun DriveGroup(
     drives: List<DriveChannel>,
     selectedId: Long?,
     busy: Boolean,
+    onOpenMedia: (Long, String) -> Unit,
     onOpenDrive: (Long) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -174,11 +176,9 @@ private fun DriveGroup(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    Text(
-                        stringResource(if (drive.isActive) Res.string.account_storage_open
-                        else Res.string.account_storage_view),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    TextButton(enabled = !busy, onClick = { onOpenMedia(drive.chatId, "$title · ${drive.displayName}") }) {
+                        Text(stringResource(Res.string.backup_media_action))
+                    }
                 }
             }
         }

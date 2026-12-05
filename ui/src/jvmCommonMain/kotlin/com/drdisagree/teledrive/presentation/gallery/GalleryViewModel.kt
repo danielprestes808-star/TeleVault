@@ -113,7 +113,8 @@ class GalleryViewModel(
     ) { currentTab, (field, direction), _ ->
         FileQuerySpec(
             folderId = albumFolderId,
-            filterByFolder = isAlbumView,
+            filterByFolder = isAlbumView && route?.backupMedia != true,
+            backedUpOnly = route?.backupMedia == true,
             categories = when (currentTab) {
                 GalleryTab.PHOTOS -> listOf(FileCategory.IMAGE)
                 GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)
@@ -137,7 +138,8 @@ class GalleryViewModel(
     val previewSequence: StateFlow<PreviewSequence> = combine(tab, sort) { current, (field, dir) ->
         PreviewSequence(
             folderId = albumFolderId,
-            filterByFolder = isAlbumView,
+            filterByFolder = isAlbumView && route?.backupMedia != true,
+            backedUpOnly = route?.backupMedia == true,
             categories = when (current) {
                 GalleryTab.PHOTOS -> listOf(FileCategory.IMAGE)
                 GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)

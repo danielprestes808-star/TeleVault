@@ -12,6 +12,10 @@ import com.drdisagree.teledrive.core.media.PartedMediaByteSource
 import com.drdisagree.teledrive.core.media.TelegramMediaByteSource
 import com.drdisagree.teledrive.core.telegram.TelegramAuthState
 import com.drdisagree.teledrive.core.telegram.TelegramClient
+import com.drdisagree.teledrive.data.local.FileQueryBuilder
+import com.drdisagree.teledrive.data.mapper.toDomain
+import com.drdisagree.teledrive.data.local.dao.FileDao
+import com.drdisagree.teledrive.data.local.dao.FolderDao
 import com.drdisagree.teledrive.data.local.dao.FilePartDao
 import com.drdisagree.teledrive.domain.model.DriveFile
 import com.drdisagree.teledrive.domain.model.FileQuerySpec
@@ -46,6 +50,8 @@ internal class ExplorerMount(
     private val settings: SettingsRepository,
     private val telegram: TelegramClient,
     private val parts: FilePartDao,
+    private val documentsDao: FileDao,
+    private val foldersDao: FolderDao,
     private val crypto: StreamCrypto,
     private val keys: WrappedKeyRepository,
     private val transfers: TransferRepository,
@@ -108,10 +114,10 @@ internal class ExplorerMount(
     }
 
     private suspend fun children(folderId: String?): List<Entry> {
-        val folders = files.observeFolders(folderId, showHidden = false, showArchived = false).first()
-        val documents = files.observeFiles(
+        val folders = foldersDao.observeChildrenWithCountsScoped(folderId, driveId, false, false).first().map { it.folder }
+        val documents = documentsDao.observeList(FileQueryBuilder.build(
             FileQuerySpec(chatId = driveId, folderId = folderId, filterByFolder = true, backedUpOnly = !writable)
-        ).first()
+        )).first().map { it.toDomain() }
         val usedNames = mutableSetOf<String>()
         return (folders.map { Entry(it.name, it.id) } + documents.filter { it.chatId == driveId && (it.hasRemoteCopy || writable && it.hasLocalCopy) }.map {
             Entry(it.name, null, it)
@@ -128,8 +134,7 @@ internal class ExplorerMount(
     }
 
     private suspend fun serve(exchange: HttpExchange) {
-        if (telegram.authState.value != TelegramAuthState.Ready ||
-            settings.preferences.first().storageChatId != driveId
+        if (telegram.authState.value != TelegramAuthState.Ready
         ) {
             exchange.sendResponseHeaders(403, -1)
             return

@@ -78,6 +78,7 @@ fun AppNavHost(
                     onOpenTransfers = { navController.navigateOnce(Route.Transfers) },
                     onOpenTrash = { navController.navigateOnce(Route.Trash) },
                     onOpenChannels = { navController.navigateOnce(Route.Channels) },
+                    onOpenBackupMedia = { navController.navigateOnce(Route.GalleryAlbum(null, it, backupMedia = true)) },
                     onOpenActiveFiles = { navController.navigateOnce(Route.Files()) },
                     onOpenDriveTool = { section ->
                         navController.navigateOnce(Route.SettingsSection(section.name))

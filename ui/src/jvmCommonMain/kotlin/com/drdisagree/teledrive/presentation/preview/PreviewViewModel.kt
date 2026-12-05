@@ -99,6 +99,7 @@ class PreviewViewModel(
                     availableOfflineOnly = route.availableOfflineOnly,
                     hiddenOnly = route.hiddenOnly,
                     archivedOnly = route.archivedOnly,
+                    backedUpOnly = route.backedUpOnly,
                     showHidden = route.hiddenOnly || target.isHidden,
                     showArchived = route.archivedOnly || target.isArchived,
                     sortField = sortField,
