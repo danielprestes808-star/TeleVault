@@ -1,0 +1,201 @@
+package com.drdisagree.teledrive.data.repository
+
+import com.drdisagree.teledrive.core.telegram.TelegramAccountRecord
+import com.drdisagree.teledrive.core.telegram.TelegramClient
+import com.drdisagree.teledrive.core.telegram.TelegramMediaSource
+import com.drdisagree.teledrive.domain.model.DriveOrigin
+import com.drdisagree.teledrive.domain.model.UserPreferences
+import com.drdisagree.teledrive.domain.repository.SettingsRepository
+import com.drdisagree.teledrive.domain.repository.FileRepository
+import java.util.UUID
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+data class AccountSyncSource(
+    val sourceId: Long,
+    val driveId: Long,
+    val deviceId: String,
+    val cursor: Long? = null
+)
+
+data class AccountSyncState(
+    val sources: Map<Long, AccountSyncSource> = emptyMap(),
+    val destinations: Map<DriveOrigin, Long> = emptyMap()
+)
+
+/** Saved Messages is the account-wide source of truth. Each source has one owning installation. */
+class AccountSyncRegistry(
+    private val telegram: TelegramClient,
+    private val settings: SettingsRepository
+) {
+    private val lock = Mutex()
+    private val copying = Mutex()
+    private val mutableState = MutableStateFlow(AccountSyncState())
+    val state = mutableState.asStateFlow()
+
+    suspend fun clearLocalView() = lock.withLock {
+        mutableState.value = AccountSyncState()
+    }
+
+    suspend fun refresh(): AccountSyncState = lock.withLock {
+        val preferences = devicePreferences()
+        var records = telegram.readAccountRecords(MARKER)
+        var snapshot = reduce(records)
+        for (legacy in legacySources(preferences)) {
+            if (legacy.sourceId in snapshot.sources) continue
+            val record = telegram.appendAccountRecord(binding(legacy))
+            records = records + record
+            snapshot = reduce(records)
+        }
+        if (preferences.telegramSyncSources.isNotEmpty() || preferences.telegramSyncCursors.isNotEmpty()) {
+            settings.update {
+                it.copy(
+                    telegramSyncSources = it.telegramSyncSources - preferences.telegramSyncSources,
+                    telegramSyncCursors = it.telegramSyncCursors - preferences.telegramSyncCursors
+                )
+            }
+        }
+        snapshot.also { mutableState.value = it }
+    }
+
+    suspend fun assign(sourceId: Long, driveId: Long): AccountSyncSource = lock.withLock {
+        require(sourceId != driveId)
+        val snapshot = read()
+        snapshot.sources[sourceId]?.let { return@withLock it }
+        require(sourceId !in snapshot.destinations.values)
+        val source = AccountSyncSource(sourceId, driveId, devicePreferences().telegramSyncDeviceId)
+        val record = telegram.appendAccountRecord(binding(source))
+        // Include the confirmed record if Telegram search has not indexed it yet.
+        delay(350)
+        read(listOf(record)).sources.getValue(sourceId)
+    }
+
+    suspend fun synchronize(
+        driveId: Long,
+        available: List<TelegramMediaSource>,
+        files: FileRepository,
+        onCopied: (Int) -> Unit = {}
+    ) = copying.withLock {
+        val account = refresh()
+        val deviceId = settings.preferences.first().telegramSyncDeviceId
+        for (conversation in available) {
+            val source = account.sources[conversation.chatId] ?: continue
+            if (source.driveId != driveId || source.deviceId != deviceId) continue
+            val previous = source.cursor ?: 0L
+            var newest = previous
+            var cursor = 0L
+            do {
+                val page = telegram.fetchDocuments(source.sourceId, cursor, 50)
+                val newItems = page.documents.filter { it.messageId > previous }
+                onCopied(files.importTelegramMedia(driveId, conversation.title, newItems))
+                newest = maxOf(newest, newItems.maxOfOrNull { it.messageId } ?: 0L)
+                val next = page.nextFromMessageId
+                if (next <= previous || next == cursor) break
+                cursor = next
+            } while (true)
+            if (source.cursor == null || newest > previous) checkpoint(source, newest)
+        }
+    }
+
+    private suspend fun checkpoint(source: AccountSyncSource, cursor: Long) = lock.withLock {
+        val current = read().sources[source.sourceId] ?: return@withLock
+        if (current.deviceId != source.deviceId || current.driveId != source.driveId ||
+            cursor <= (current.cursor ?: -1L)
+        ) return@withLock
+        val record = telegram.appendAccountRecord(
+            "$MARKER\nprogress ${source.sourceId} ${source.driveId} ${source.deviceId} $cursor"
+        )
+        read(listOf(record))
+    }
+
+    suspend fun selectDestination(origin: DriveOrigin, chatId: Long): Unit = lock.withLock {
+        require(origin != DriveOrigin.UNCLASSIFIED)
+        val destinations = read().destinations
+        if (destinations[origin] == chatId) return@withLock
+        check(destinations.none { (role, selected) -> role != origin && selected == chatId })
+        val record = telegram.appendAccountRecord("$MARKER\ndestination ${origin.name} $chatId")
+        read(listOf(record))
+    }
+
+    private suspend fun read(confirmed: List<TelegramAccountRecord> = emptyList()): AccountSyncState =
+        reduce(telegram.readAccountRecords(MARKER) + confirmed).also { mutableState.value = it }
+
+    private suspend fun devicePreferences(): UserPreferences {
+        val prefs = settings.preferences.first()
+        if (prefs.telegramSyncDeviceId.isNotBlank()) return prefs
+        val installation = UUID.randomUUID().toString()
+        settings.update {
+            if (it.telegramSyncDeviceId.isBlank()) it.copy(telegramSyncDeviceId = installation) else it
+        }
+        return settings.preferences.first()
+    }
+
+    companion object {
+        internal const val MARKER = "TeleVaultAccountRegistryV1"
+
+        private fun binding(source: AccountSyncSource): String =
+            "$MARKER\nsource ${source.sourceId} ${source.driveId} ${source.deviceId} ${source.cursor ?: -1}"
+
+        internal fun reduce(records: List<TelegramAccountRecord>): AccountSyncState {
+            val sources = mutableMapOf<Long, AccountSyncSource>()
+            val destinations = mutableMapOf<DriveOrigin, Long>()
+            for (record in records.distinctBy { it.messageId }.sortedBy { it.messageId }) {
+                if (!record.text.startsWith("$MARKER\n")) continue
+                val parts = record.text.substringAfter('\n').split(' ')
+                when (parts.firstOrNull()) {
+                    "source", "progress" -> {
+                        if (parts.size != 5) continue
+                        val id = parts[1].toLongOrNull() ?: continue
+                        val drive = parts[2].toLongOrNull() ?: continue
+                        val owner = parts[3]
+                        if (id == 0L || drive == 0L || id == drive || !owner.matches(DEVICE_ID)) continue
+                        val cursor = parts[4].toLongOrNull()?.takeIf { it >= 0L }
+                        if (parts[0] == "source") {
+                            // The first confirmed assignment wins, including simultaneous assignments.
+                            sources.putIfAbsent(id, AccountSyncSource(id, drive, owner, cursor))
+                        } else {
+                            val existing = sources[id] ?: continue
+                            if (owner == existing.deviceId && drive == existing.driveId &&
+                                cursor != null && cursor > (existing.cursor ?: -1L)
+                            ) sources[id] = existing.copy(cursor = cursor)
+                        }
+                    }
+                    "destination" -> {
+                        if (parts.size != 3) continue
+                        val origin = DriveOrigin.entries.firstOrNull { it.name == parts[1] }
+                        val drive = parts[2].toLongOrNull() ?: continue
+                        if (origin != null && origin != DriveOrigin.UNCLASSIFIED && drive != 0L &&
+                            destinations.none { (role, selected) -> role != origin && selected == drive }
+                        ) {
+                            destinations[origin] = drive
+                        }
+                    }
+                }
+            }
+            return AccountSyncState(sources.toMap(), destinations.toMap())
+        }
+
+        private fun legacySources(prefs: UserPreferences): List<AccountSyncSource> {
+            val configured = prefs.telegramSyncSources.mapNotNull {
+                val drive = it.substringBefore(':').toLongOrNull() ?: return@mapNotNull null
+                val source = it.substringAfter(':', "").toLongOrNull() ?: return@mapNotNull null
+                AccountSyncSource(source, drive, prefs.telegramSyncDeviceId)
+            }
+            val copied = prefs.telegramSyncCursors.mapNotNull {
+                val parts = it.split(':')
+                if (parts.size != 3) return@mapNotNull null
+                val drive = parts[0].toLongOrNull() ?: return@mapNotNull null
+                val source = parts[1].toLongOrNull() ?: return@mapNotNull null
+                val cursor = parts[2].toLongOrNull() ?: return@mapNotNull null
+                AccountSyncSource(source, drive, prefs.telegramSyncDeviceId, cursor)
+            }
+            return (copied + configured).sortedByDescending { it.cursor ?: -1L }.distinctBy { it.sourceId }
+        }
+
+        private val DEVICE_ID = Regex("[0-9a-f-]{36}")
+    }
+}

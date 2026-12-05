@@ -188,7 +188,10 @@ class AppViewModel(
                     it.copy(
                         onboardingComplete = false,
                         storageChatId = null,
-                        backupFolders = emptySet()
+                        backupFolders = emptySet(),
+                                telegramSyncSources = emptySet(),
+                                telegramSyncCursors = emptySet(),
+                                telegramSyncAutomaticDrives = emptySet()
                     )
                 }
             }

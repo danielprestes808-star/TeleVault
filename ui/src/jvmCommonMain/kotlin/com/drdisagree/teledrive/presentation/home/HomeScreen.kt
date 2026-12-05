@@ -208,6 +208,7 @@ fun HomeScreen(
     val permissionRequester = LocalPermissionRequester.current
     val capabilities = LocalPlatformCapabilities.current
     val accountDrives by viewModel.accountDrives.collectAsStateWithLifecycle()
+    val accountState by viewModel.accountState.collectAsStateWithLifecycle()
     val findingDrives by viewModel.findingDrives.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.refreshAccountDrives(reportError = false) }
 
@@ -334,6 +335,7 @@ fun HomeScreen(
                 AccountStorageDashboard(
                     state = state,
                     drives = accountDrives,
+                    selected = accountState.destinations,
                     busy = findingDrives,
                     onRefresh = { viewModel.refreshAccountDrives() },
                     onOpenDrive = { viewModel.openAccountDrive(it, onOpenActiveFiles) },

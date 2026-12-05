@@ -761,10 +761,48 @@ class TdLibTelegramClient(
             }
     }
 
-    override suspend fun listMediaSources(): List<TelegramMediaSource> {
+    private suspend fun savedMessagesChat(): TdApi.Chat {
         awaitAuthorized()
-        val user = send(TdApi.GetMe())
-        val saved = send(TdApi.CreatePrivateChat(user.id, false))
+        return send(TdApi.CreatePrivateChat(send(TdApi.GetMe()).id, false))
+    }
+
+    override suspend fun readAccountRecords(marker: String): List<TelegramAccountRecord> {
+        val chat = savedMessagesChat()
+        val records = linkedMapOf<Long, TelegramAccountRecord>()
+        fun add(messages: Array<TdApi.Message>) {
+            for (message in messages.filterNotNull()) {
+                val text = (message.content as? TdApi.MessageText)?.text?.text ?: continue
+                if (text.startsWith("$marker\n") && message.sendingState == null) {
+                    records[message.id] = TelegramAccountRecord(message.id, text)
+                }
+            }
+        }
+        var cursor = 0L
+        do {
+            val page: TdApi.FoundChatMessages = send(
+                TdApi.SearchChatMessages(chat.id, null, marker, null, cursor, 0, 100, null)
+            )
+            add(page.messages)
+            val next = page.nextFromMessageId
+            if (next == 0L || next == cursor) break
+            cursor = next
+        } while (true)
+        // Read the newest messages directly as well, since search indexing can lag behind a send.
+        val recent: TdApi.Messages = send(TdApi.GetChatHistory(chat.id, 0, 0, 100, false))
+        add(recent.messages)
+        return records.values.toList()
+    }
+
+    override suspend fun appendAccountRecord(text: String): TelegramAccountRecord {
+        val chat = savedMessagesChat()
+        val message = sendConfirmedMessage(
+            chat.id, null, TdApi.InputMessageText(TdApi.FormattedText(text, emptyArray()), null, false)
+        )
+        return TelegramAccountRecord(message.id, text)
+    }
+
+    override suspend fun listMediaSources(): List<TelegramMediaSource> {
+        val saved = savedMessagesChat()
         val candidates = linkedSetOf<Long>()
         for (chatList in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
             loadEveryChat(chatList)
@@ -1117,7 +1155,14 @@ class TdLibTelegramClient(
         chatId: Long,
         topicId: Int?,
         content: TdApi.InputMessageContent
-    ): RemoteDocument {
+    ): RemoteDocument = sendConfirmedMessage(chatId, topicId, content).toRemoteDocument()
+        ?: throw TelegramException(500, "Copied message is not a document")
+
+    private suspend fun sendConfirmedMessage(
+        chatId: Long,
+        topicId: Int?,
+        content: TdApi.InputMessageContent
+    ): TdApi.Message {
         val subscribed = CompletableDeferred<Unit>()
         val pendingMessageId = CompletableDeferred<Long>()
 
@@ -1140,15 +1185,13 @@ class TdLibTelegramClient(
             outcome.await() ?: pending
         }
         return when (sent) {
-            is TdApi.UpdateMessageSendSucceeded ->
-                sent.message.toRemoteDocument()
-                    ?: throw TelegramException(500, "Copied message is not a document")
+            is TdApi.UpdateMessageSendSucceeded -> sent.message
 
             is TdApi.UpdateMessageSendFailed ->
                 throw TelegramException.from(sent.error.code, sent.error.message)
 
-            is TdApi.Message -> sent.toRemoteDocument()
-                ?: throw TelegramException(500, "Copy did not complete")
+            is TdApi.Message -> sent.takeIf { it.sendingState == null }
+                ?: throw TelegramException(500, "Message send was not confirmed")
 
             else -> throw TelegramException(500, "Copy did not complete")
         }

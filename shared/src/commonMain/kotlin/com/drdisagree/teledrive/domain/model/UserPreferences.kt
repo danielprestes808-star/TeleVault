@@ -68,6 +68,7 @@ data class UserPreferences(
 
     val proxyEnabled: Boolean = false,
     val activeProxyId: String = "",
+    val telegramSyncDeviceId: String = "",
     val telegramSyncSources: Set<String> = emptySet(),
     val telegramSyncAutomaticDrives: Set<String> = emptySet(),
     val telegramSyncCursors: Set<String> = emptySet()

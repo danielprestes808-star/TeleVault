@@ -71,6 +71,7 @@ class SettingsRepositoryImpl(
             onboardingComplete = this[PreferenceKeys.ONBOARDING_COMPLETE]
                 ?: defaults.onboardingComplete,
             storageChatId = this[PreferenceKeys.STORAGE_CHAT_ID],
+            telegramSyncDeviceId = this[PreferenceKeys.TELEGRAM_SYNC_DEVICE_ID].orEmpty(),
             telegramSyncCursors = this[PreferenceKeys.TELEGRAM_SYNC_CURSORS].orEmpty(),
             telegramSyncSources = this[PreferenceKeys.TELEGRAM_SYNC_SOURCES].orEmpty(),
             telegramSyncAutomaticDrives = this[PreferenceKeys.TELEGRAM_SYNC_AUTOMATIC_DRIVES].orEmpty(),
@@ -176,6 +177,7 @@ class SettingsRepositoryImpl(
 
     private fun androidx.datastore.preferences.core.MutablePreferences.write(prefs: UserPreferences) {
         this[PreferenceKeys.ONBOARDING_COMPLETE] = prefs.onboardingComplete
+        this[PreferenceKeys.TELEGRAM_SYNC_DEVICE_ID] = prefs.telegramSyncDeviceId
         this[PreferenceKeys.TELEGRAM_SYNC_CURSORS] = prefs.telegramSyncCursors
         this[PreferenceKeys.TELEGRAM_SYNC_SOURCES] = prefs.telegramSyncSources
         this[PreferenceKeys.TELEGRAM_SYNC_AUTOMATIC_DRIVES] = prefs.telegramSyncAutomaticDrives

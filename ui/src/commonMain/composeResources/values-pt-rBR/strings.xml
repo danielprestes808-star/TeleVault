@@ -1130,4 +1130,25 @@
     <string name="account_storage_mark_mobile">Identificar como backup do celular</string>
     <string name="account_storage_mark_pc">Identificar como backup do PC</string>
     <string name="account_storage_no_device_drives">Nenhum drive nesta categoria ainda.</string>
+    <string name="telegram_sources_account_description">A seleção de conversas é compartilhada pelas Mensagens Salvas. Cada conversa é atribuída uma vez e só o aparelho que a selecionou copia arquivos novos.</string>
+    <string name="telegram_sources_already">Já selecionadas nesta conta</string>
+    <string name="telegram_sources_none_configured">Nenhuma conversa selecionada ainda.</string>
+    <string name="telegram_sources_other_drive">outro drive</string>
+    <string name="telegram_sources_unknown">Conversa %1$s</string>
+    <string name="telegram_sources_another_device">Selecionada em outro aparelho · %1$s</string>
+    <string name="telegram_sources_already_copied">Já sincronizada · %1$s</string>
+    <string name="telegram_sources_pending">Selecionada, aguardando sincronização · %1$s</string>
+    <string name="telegram_sources_new_files">Buscar apenas arquivos novos</string>
+    <string name="telegram_sources_available">Conversas disponíveis</string>
+    <string name="telegram_sources_none_available">Nenhuma conversa nova para adicionar.</string>
+    <string name="telegram_sources_add">Selecionar e sincronizar</string>
+    <string name="channels_selected_mobile">Selecionado para backup do celular</string>
+    <string name="channels_selected_pc">Selecionado para backup do PC</string>
+    <string name="channels_registered">Já adicionado ao TeleVault</string>
+    <string name="channels_pick_for_mobile">Escolher supergrupo do backup do celular</string>
+    <string name="channels_pick_for_pc">Escolher supergrupo do backup do PC</string>
+    <string name="account_storage_selected_destination">Destino selecionado para backup</string>
+    <string name="telegram_sources_synced_elsewhere">Já sincronizada em outro aparelho · %1$s</string>
+    <string name="channels_account_destinations">Destinos de backup desta conta</string>
+    <string name="channels_destination_missing">Nenhum selecionado</string>
 </resources>

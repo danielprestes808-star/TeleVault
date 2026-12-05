@@ -13,6 +13,7 @@ import com.drdisagree.teledrive.core.transfer.BackupGate
 import com.drdisagree.teledrive.data.local.dao.FileDao
 import com.drdisagree.teledrive.data.local.dao.FolderDao
 import com.drdisagree.teledrive.data.repository.ActiveChannel
+import com.drdisagree.teledrive.data.repository.AccountSyncRegistry
 import com.drdisagree.teledrive.core.transfer.BackupScanScheduler
 import com.drdisagree.teledrive.domain.model.BackupTrigger
 import com.drdisagree.teledrive.domain.model.DriveChannel
@@ -27,6 +28,7 @@ import com.drdisagree.teledrive.domain.repository.TelegramAuthRepository
 import com.drdisagree.teledrive.domain.repository.TransferRepository
 import com.drdisagree.teledrive.presentation.common.UiText
 import com.drdisagree.teledrive.presentation.common.toUiText
+import com.drdisagree.teledrive.resources.telegram_sources_failed
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.home_backing_up_new_files
 import com.drdisagree.teledrive.resources.home_nothing_new_to_back_up
@@ -67,6 +69,7 @@ class HomeViewModel(
     private val settingsRepository: SettingsRepository,
     private val fileDao: FileDao,
     private val activeChannel: ActiveChannel,
+    private val accountRegistry: AccountSyncRegistry,
     private val channelRepository: ChannelRepository,
     private val powerMonitor: PowerMonitor,
     private val folderDao: FolderDao,
@@ -90,6 +93,8 @@ class HomeViewModel(
     val accountDrives: StateFlow<List<DriveChannel>> = channelRepository.observeChannels()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val accountState = accountRegistry.state
+
     private val _findingDrives = MutableStateFlow(false)
     val findingDrives: StateFlow<Boolean> = _findingDrives.asStateFlow()
 
@@ -99,7 +104,18 @@ class HomeViewModel(
         viewModelScope.launch {
             try {
                 val result = channelRepository.refresh()
-                if (reportError && result is AppResult.Failure) _messages.tryEmit(result.error.toUiText())
+                when (result) {
+                    is AppResult.Success -> {
+                        val known = result.value.map { it.chatId }.toSet()
+                        val selected = accountRegistry.refresh().destinations.values.toSet()
+                        for (chatId in selected - known) channelRepository.useExistingForum(chatId)
+                    }
+                    is AppResult.Failure -> if (reportError) _messages.tryEmit(result.error.toUiText())
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                if (reportError) _messages.tryEmit(UiText.Resource(Res.string.telegram_sources_failed))
             } finally {
                 _findingDrives.value = false
             }

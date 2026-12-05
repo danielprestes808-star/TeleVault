@@ -32,7 +32,8 @@ class ChannelRepositoryImpl(
     private val settingsRepository: SettingsRepository,
     private val syncRepository: SyncRepository,
     private val channelOwnership: ChannelOwnership,
-    private val exclusionRepository: ExclusionRepository
+    private val exclusionRepository: ExclusionRepository,
+    private val accountRegistry: AccountSyncRegistry? = null
 ) : ChannelRepository {
 
     override fun observeChannels(): Flow<List<DriveChannel>> = combine(
@@ -164,10 +165,8 @@ class ChannelRepositoryImpl(
         val registered = channelDao.all().mapTo(mutableSetOf()) { it.chatId }
         AppResult.Success(
             telegramClient.listForumSupergroups()
-                .asSequence()
-                .filterNot { it.chatId in registered }
-                .map { ExistingForum(it.chatId, it.title) }
-                .toList()
+                .map { ExistingForum(it.chatId, it.title, it.chatId in registered) }
+                .sortedWith(compareByDescending<ExistingForum> { it.registered }.thenBy { it.title.lowercase() })
         )
     }
 
@@ -234,7 +233,8 @@ class ChannelRepositoryImpl(
     }
 
     override suspend fun originOf(chatId: Long): DriveOrigin =
-        channelDao.byId(chatId)?.let { DriveOrigin.fromTitle(it.title) } ?: DriveOrigin.UNCLASSIFIED
+        accountRegistry?.state?.value?.destinations?.entries?.firstOrNull { it.value == chatId }?.key
+            ?: channelDao.byId(chatId)?.let { DriveOrigin.fromTitle(it.title) } ?: DriveOrigin.UNCLASSIFIED
 
     override suspend fun setOrigin(chatId: Long, origin: DriveOrigin): AppResult<Unit> = runTelegram {
         val channel = channelDao.byId(chatId) ?: return@runTelegram AppResult.Failure(AppError.NotFound)

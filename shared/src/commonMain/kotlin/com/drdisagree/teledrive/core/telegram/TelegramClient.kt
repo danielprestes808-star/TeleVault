@@ -21,6 +21,10 @@ interface TelegramClient {
     /** Forum supergroups already present in the account's main and archived chat lists. */
     suspend fun listForumSupergroups(): List<StorageChannel>
 
+    suspend fun readAccountRecords(marker: String): List<TelegramAccountRecord> = error("Account records unavailable")
+
+    suspend fun appendAccountRecord(text: String): TelegramAccountRecord = error("Account records unavailable")
+
     suspend fun listMediaSources(): List<TelegramMediaSource> = emptyList()
 
     /** Revalidates a user-selected chat and returns it only if it is a forum supergroup. */

@@ -94,6 +94,15 @@ import com.drdisagree.teledrive.resources.pc_backup_new_group_description
 import com.drdisagree.teledrive.resources.pc_backup_default_name
 import com.drdisagree.teledrive.resources.account_storage_mark_mobile
 import com.drdisagree.teledrive.resources.account_storage_mark_pc
+import com.drdisagree.teledrive.resources.channels_selected_mobile
+import com.drdisagree.teledrive.resources.channels_selected_pc
+import com.drdisagree.teledrive.resources.channels_registered
+import com.drdisagree.teledrive.resources.account_storage_mobile
+import com.drdisagree.teledrive.resources.account_storage_pc
+import com.drdisagree.teledrive.resources.channels_account_destinations
+import com.drdisagree.teledrive.resources.channels_destination_missing
+import com.drdisagree.teledrive.resources.channels_pick_for_mobile
+import com.drdisagree.teledrive.resources.channels_pick_for_pc
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.channels_channel_container
 import com.drdisagree.teledrive.resources.channels_encrypted_files
@@ -110,7 +119,6 @@ import com.drdisagree.teledrive.resources.channels_drive_name
 import com.drdisagree.teledrive.resources.channels_look_drives
 import com.drdisagree.teledrive.resources.channels_new_drive
 import com.drdisagree.teledrive.resources.channels_use_existing_group
-import com.drdisagree.teledrive.resources.channels_select_existing_group_title
 import com.drdisagree.teledrive.resources.channels_existing_group_summary
 import com.drdisagree.teledrive.resources.channels_existing_group_no_results
 import com.drdisagree.teledrive.resources.channels_imported_group_label
@@ -139,6 +147,9 @@ fun ChannelsScreen(
 ) {
     val pc = LocalPlatformScreens.current.supportsComputerBackup
     val channels by viewModel.channels.collectAsStateWithLifecycle()
+    val account by viewModel.accountState.collectAsStateWithLifecycle()
+    val origin = if (pc) DriveOrigin.COMPUTER else DriveOrigin.MOBILE
+    val destinations = inferredDestinations(channels, account.destinations)
     val topics by viewModel.topics.collectAsStateWithLifecycle()
     val availableForums by viewModel.availableForums.collectAsStateWithLifecycle()
     val working by viewModel.working.collectAsStateWithLifecycle()
@@ -174,9 +185,11 @@ fun ChannelsScreen(
     if (showForumPicker) {
         ExistingForumPickerDialog(
             forums = availableForums,
+            origin = origin,
+            destinations = destinations,
             onSelect = { chatId ->
                 showForumPicker = false
-                viewModel.useExistingForum(chatId)
+                viewModel.useExistingForum(chatId, origin)
             },
             onDismiss = { showForumPicker = false }
         )
@@ -297,24 +310,41 @@ fun ChannelsScreen(
             contentPadding = padding.add(horizontal = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (pc) {
-                item(key = "pc-drive-actions") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "account-backup-destinations") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        stringResource(Res.string.channels_account_destinations),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    for (role in listOf(DriveOrigin.MOBILE, DriveOrigin.COMPUTER)) {
+                        val group = channels.firstOrNull { it.chatId == destinations[role] }
+                        Text(
+                            stringResource(
+                                if (role == DriveOrigin.MOBILE) Res.string.account_storage_mobile
+                                else Res.string.account_storage_pc
+                            ) + " · " + (group?.displayName ?: stringResource(Res.string.channels_destination_missing)),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    if (pc) {
                         Button(onClick = { showCreate = true }) {
                             Text(stringResource(Res.string.pc_backup_create_group))
                         }
-                        OutlinedButton(onClick = {
-                            showForumPicker = true
-                            viewModel.findExistingForums()
-                        }) {
-                            Text(stringResource(Res.string.channels_use_existing_group))
-                        }
+                    }
+                    OutlinedButton(onClick = {
+                        showForumPicker = true
+                        viewModel.findExistingForums()
+                    }) {
+                        Text(stringResource(
+                            if (pc) Res.string.channels_pick_for_pc else Res.string.channels_pick_for_mobile
+                        ))
                     }
                 }
             }
             itemsIndexed(channels, key = { _, it -> it.chatId }) { index, channel ->
                 ChannelRow(
                     channel = channel,
+                    selectedFor = destinations.filterValues { it == channel.chatId }.keys,
                     topicsEnabled = topics[channel.chatId],
                     onFixTopics = { viewModel.fixTopics(channel.chatId) },
                     onOpen = { viewModel.switchTo(channel.chatId) },
@@ -343,6 +373,7 @@ fun ChannelsScreen(
 @Composable
 private fun ChannelRow(
     channel: DriveChannel,
+    selectedFor: Set<DriveOrigin>,
     topicsEnabled: Boolean?,
     onFixTopics: () -> Unit,
     onOpen: () -> Unit,
@@ -389,6 +420,16 @@ private fun ChannelRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            for (role in selectedFor) {
+                Text(
+                    stringResource(
+                        if (role == DriveOrigin.MOBILE) Res.string.channels_selected_mobile
+                        else Res.string.channels_selected_pc
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             Text(
                 text = channelSubtitle(
                     channel,
@@ -533,12 +574,16 @@ private fun channelSubtitle(
 @Composable
 private fun ExistingForumPickerDialog(
     forums: List<ExistingForum>,
+    origin: DriveOrigin,
+    destinations: Map<DriveOrigin, Long>,
     onSelect: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.channels_select_existing_group_title)) },
+        title = { Text(stringResource(
+            if (origin == DriveOrigin.COMPUTER) Res.string.channels_pick_for_pc else Res.string.channels_pick_for_mobile
+        )) },
         text = {
             Column {
                 Text(
@@ -555,18 +600,27 @@ private fun ExistingForumPickerDialog(
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                         itemsIndexed(forums, key = { _, forum -> forum.chatId }) { _, forum ->
+                            val selectedFor = destinations.filterValues { it == forum.chatId }.keys
                             TextButton(
                                 onClick = { onSelect(forum.chatId) },
+                                enabled = selectedFor.none { it != origin },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     Text(
-                                        forum.title,
+                                        DriveOrigin.visibleTitle(forum.title),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        stringResource(Res.string.channels_imported_group_label),
+                                        stringResource(
+                                            when {
+                                                DriveOrigin.MOBILE in selectedFor -> Res.string.channels_selected_mobile
+                                                DriveOrigin.COMPUTER in selectedFor -> Res.string.channels_selected_pc
+                                                forum.registered -> Res.string.channels_registered
+                                                else -> Res.string.channels_imported_group_label
+                                            }
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

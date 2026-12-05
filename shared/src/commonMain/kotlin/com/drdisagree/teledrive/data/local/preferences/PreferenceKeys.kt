@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 
 object PreferenceKeys {
     val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
+    val TELEGRAM_SYNC_DEVICE_ID = androidx.datastore.preferences.core.stringPreferencesKey("telegram_sync_device_id")
     val TELEGRAM_SYNC_CURSORS = androidx.datastore.preferences.core.stringSetPreferencesKey("telegram_sync_cursors")
     val TELEGRAM_SYNC_SOURCES = androidx.datastore.preferences.core.stringSetPreferencesKey("telegram_sync_sources")
     val TELEGRAM_SYNC_AUTOMATIC_DRIVES = androidx.datastore.preferences.core.stringSetPreferencesKey("telegram_sync_automatic_drives")

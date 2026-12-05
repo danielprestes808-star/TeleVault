@@ -16,6 +16,7 @@ import com.drdisagree.teledrive.resources.channels_topics_created
 import com.drdisagree.teledrive.resources.channels_existing_group_ready
 import com.drdisagree.teledrive.resources.message_created_drive
 import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.data.repository.AccountSyncRegistry
 import com.drdisagree.teledrive.domain.model.DriveChannel
 import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.ExistingForum
@@ -31,11 +32,16 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import com.drdisagree.teledrive.core.common.AppError
 
 class ChannelsViewModel(
     private val channelRepository: ChannelRepository,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val accountRegistry: AccountSyncRegistry
 ) : ViewModel() {
+
+    val accountState = accountRegistry.state
 
     val channels: StateFlow<List<DriveChannel>> = channelRepository.observeChannels()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -65,7 +71,14 @@ class ChannelsViewModel(
             )
         }
         val result = channelRepository.refresh()
-        if (result is AppResult.Success && result.value.isEmpty()) {
+        if (result is AppResult.Success) {
+            val known = result.value.map { it.chatId }.toSet()
+            val destinations = accountRegistry.refresh().destinations.values.toSet()
+            for (chatId in destinations - known) channelRepository.useExistingForum(chatId)
+        }
+        if (result is AppResult.Success && result.value.isEmpty() &&
+            accountRegistry.state.value.destinations.isEmpty()
+        ) {
             channelRepository.create(DEFAULT_DRIVE_LABEL).let { created ->
                 if (created is AppResult.Success) {
                     channelRepository.switchTo(created.value.chatId)
@@ -92,7 +105,12 @@ class ChannelsViewModel(
                         result.value.displayName
                     )
                 )
-                channelRepository.switchTo(result.value.chatId)
+                val group = result.value
+                val switched = channelRepository.switchTo(group.chatId)
+                if (switched is AppResult.Success && group.origin != DriveOrigin.UNCLASSIFIED) {
+                    accountRegistry.selectDestination(group.origin, group.chatId)
+                }
+                switched
             }
 
             is AppResult.Failure -> result
@@ -102,6 +120,7 @@ class ChannelsViewModel(
     fun findExistingForums() = run(
         UiText.Resource(Res.string.channels_loading_existing_groups)
     ) {
+        accountRegistry.refresh()
         when (val result = channelRepository.listAvailableForums()) {
             is AppResult.Success -> {
                 _availableForums.value = result.value
@@ -111,31 +130,21 @@ class ChannelsViewModel(
         }
     }
 
-    fun useExistingForum(chatId: Long) = run(
-        UiText.Resource(Res.string.channels_creating_topics)
+    fun useExistingForum(chatId: Long, origin: DriveOrigin) = run(
+        UiText.Resource(Res.string.channels_opening_drive)
     ) {
+        val alreadyRegistered = channels.value.any { it.chatId == chatId }
         when (val result = channelRepository.useExistingForum(chatId)) {
             is AppResult.Failure -> result
             is AppResult.Success -> {
-                val group = result.value
-                when (val switched = channelRepository.switchTo(chatId, index = false)) {
-                    is AppResult.Failure -> switched
-                    is AppResult.Success -> when (
-                        val prepared = backupRepository.prepareGalleryTopics(chatId)
-                    ) {
-                        is AppResult.Failure -> prepared
-                        is AppResult.Success -> {
-                            _messages.tryEmit(
-                                UiText.Resource(
-                                    Res.string.channels_existing_group_ready,
-                                    group.displayName,
-                                    prepared.value
-                                )
-                            )
-                            AppResult.Success(Unit)
-                        }
+                accountRegistry.selectDestination(origin, chatId)
+                val switched = channelRepository.switchTo(chatId)
+                if (switched is AppResult.Success) {
+                    if (origin == DriveOrigin.MOBILE && !alreadyRegistered) {
+                        backupRepository.prepareGalleryTopics(chatId)
                     }
                 }
+                switched
             }
         }
     }
@@ -171,8 +180,15 @@ class ChannelsViewModel(
         if (_working.value != null) return
         _working.value = label
         viewModelScope.launch {
-            val result = block()
-            _working.value = null
+            val result = try {
+                block()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                AppResult.Failure(AppError.Unknown(error.message))
+            } finally {
+                _working.value = null
+            }
             if (result is AppResult.Failure) _messages.tryEmit(result.error.toUiText())
             runCatching { loadTopics() }
         }

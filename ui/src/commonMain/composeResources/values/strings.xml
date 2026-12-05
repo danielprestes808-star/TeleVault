@@ -1134,4 +1134,25 @@
     <string name="account_storage_mark_mobile">Mark as phone backup</string>
     <string name="account_storage_mark_pc">Mark as PC backup</string>
     <string name="account_storage_no_device_drives">No drives in this category yet.</string>
+    <string name="telegram_sources_account_description">Chat selection is shared through Saved Messages. A conversation is assigned once, and only the device that selected it copies new files.</string>
+    <string name="telegram_sources_already">Already selected on this account</string>
+    <string name="telegram_sources_none_configured">No conversations selected yet.</string>
+    <string name="telegram_sources_other_drive">another drive</string>
+    <string name="telegram_sources_unknown">Conversation %1$s</string>
+    <string name="telegram_sources_another_device">Assigned on another device · %1$s</string>
+    <string name="telegram_sources_already_copied">Already synced · %1$s</string>
+    <string name="telegram_sources_pending">Selected, awaiting sync · %1$s</string>
+    <string name="telegram_sources_new_files">Check for new files</string>
+    <string name="telegram_sources_available">Available conversations</string>
+    <string name="telegram_sources_none_available">No new conversations to add.</string>
+    <string name="telegram_sources_add">Select and sync</string>
+    <string name="channels_selected_mobile">Selected for phone backup</string>
+    <string name="channels_selected_pc">Selected for PC backup</string>
+    <string name="channels_registered">Already added to TeleVault</string>
+    <string name="channels_pick_for_mobile">Choose a phone backup supergroup</string>
+    <string name="channels_pick_for_pc">Choose a PC backup supergroup</string>
+    <string name="account_storage_selected_destination">Selected backup destination</string>
+    <string name="telegram_sources_synced_elsewhere">Already synced on another device · %1$s</string>
+    <string name="channels_account_destinations">Backup destinations for this account</string>
+    <string name="channels_destination_missing">None selected</string>
 </resources>

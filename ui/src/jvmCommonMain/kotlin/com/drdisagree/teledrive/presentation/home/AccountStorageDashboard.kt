@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.domain.model.DriveChannel
 import com.drdisagree.teledrive.domain.model.DriveOrigin
+import com.drdisagree.teledrive.presentation.channels.inferredDestinations
 import com.drdisagree.teledrive.presentation.common.Formatters
 import com.drdisagree.teledrive.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -39,12 +40,14 @@ import org.jetbrains.compose.resources.stringResource
 internal fun AccountStorageDashboard(
     state: HomeUiState,
     drives: List<DriveChannel>,
+    selected: Map<DriveOrigin, Long>,
     busy: Boolean,
     onRefresh: () -> Unit,
     onOpenDrive: (Long) -> Unit,
     onTransfers: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val destinations = inferredDestinations(drives, selected)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 1120.dp).fillMaxWidth(),
@@ -90,14 +93,18 @@ internal fun AccountStorageDashboard(
                 Text(stringResource(Res.string.account_storage_empty), style = MaterialTheme.typography.bodyMedium)
             }
             DriveOrigin.entries.forEach { origin ->
-                val matches = drives.filter { it.origin == origin }.sortedBy { it.displayName.lowercase() }
+                val chosen = destinations[origin]
+                val matches = drives.filter { drive ->
+                    val role = destinations.entries.firstOrNull { it.value == drive.chatId }?.key
+                    (role ?: drive.origin) == origin
+                }.sortedWith(compareByDescending<DriveChannel> { it.chatId == chosen }.thenBy { it.displayName.lowercase() })
                 if (matches.isNotEmpty() || origin != DriveOrigin.UNCLASSIFIED) {
                     val (label, icon) = when (origin) {
                         DriveOrigin.MOBILE -> Res.string.account_storage_mobile to Icons.Filled.PhoneAndroid
                         DriveOrigin.COMPUTER -> Res.string.account_storage_pc to Icons.Filled.Computer
                         DriveOrigin.UNCLASSIFIED -> Res.string.account_storage_other to Icons.Filled.Storage
                     }
-                    DriveGroup(stringResource(label), icon, matches, busy, onOpenDrive)
+                    DriveGroup(stringResource(label), icon, matches, chosen, busy, onOpenDrive)
                 }
             }
         }
@@ -120,6 +127,7 @@ private fun DriveGroup(
     title: String,
     icon: ImageVector,
     drives: List<DriveChannel>,
+    selectedId: Long?,
     busy: Boolean,
     onOpenDrive: (Long) -> Unit
 ) {
@@ -152,6 +160,13 @@ private fun DriveGroup(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(drive.displayName, style = MaterialTheme.typography.titleSmall)
+                        if (drive.chatId == selectedId) {
+                            Text(
+                                stringResource(Res.string.account_storage_selected_destination),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         Text(
                             if (drive.isIndexed) stringResource(Res.string.account_storage_drive_stats,
                                 drive.fileCount, Formatters.bytes(drive.storedBytes))

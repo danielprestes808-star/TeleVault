@@ -5,29 +5,32 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Switch
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.drdisagree.teledrive.core.telegram.TelegramClient
 import com.drdisagree.teledrive.core.telegram.TelegramMediaSource
+import com.drdisagree.teledrive.data.repository.AccountSyncRegistry
 import com.drdisagree.teledrive.domain.model.UserPreferences
+import com.drdisagree.teledrive.domain.repository.ChannelRepository
 import com.drdisagree.teledrive.domain.repository.FileRepository
 import com.drdisagree.teledrive.domain.repository.SettingsRepository
 import com.drdisagree.teledrive.resources.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -36,116 +39,149 @@ import org.koin.compose.koinInject
 internal fun TelegramSourcesSection(driveId: Long?, encrypted: Boolean) {
     val telegram = koinInject<TelegramClient>()
     val files = koinInject<FileRepository>()
-    val scope = rememberCoroutineScope()
-    var sources by remember(driveId) { mutableStateOf(emptyList<TelegramMediaSource>()) }
+    val registry = koinInject<AccountSyncRegistry>()
+    val channels = koinInject<ChannelRepository>()
     val settings = koinInject<SettingsRepository>()
-    val preferences by settings.preferences.collectAsStateWithLifecycle(UserPreferences())
-    val selected = driveId?.let { preferences.sourceIds(it) }.orEmpty()
-    val automatic = driveId?.toString() in preferences.telegramSyncAutomaticDrives
+    val scope = rememberCoroutineScope()
+    val account by registry.state.collectAsStateWithLifecycle()
+    val drives by channels.observeChannels().collectAsStateWithLifecycle(emptyList())
+    val prefs by settings.preferences.collectAsStateWithLifecycle(UserPreferences())
+    var sources by remember { mutableStateOf(emptyList<TelegramMediaSource>()) }
+    var loaded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var imported by remember { mutableStateOf<Int?>(null) }
     var failed by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(Res.string.telegram_sources_description))
-        if (encrypted) Text(stringResource(Res.string.telegram_sources_encryption))
-        TextButton(
-            enabled = !busy && driveId != null && !encrypted,
-            onClick = {
-                busy = true
-                failed = false
-                imported = null
-                scope.launch {
-                    try {
-                        sources = telegram.listMediaSources().filterNot { it.chatId == driveId }
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        failed = true
-                    } finally {
-                        busy = false
-                    }
+    suspend fun load() {
+        registry.refresh()
+        sources = telegram.listMediaSources()
+        loaded = true
+    }
+
+    fun run(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        failed = false
+        imported = null
+        scope.launch {
+            try {
+                action()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                loaded = false
+                failed = true
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LaunchedEffect(driveId) {
+        run { load() }
+        while (true) {
+            delay(60_000)
+            if (loaded && !busy) {
+                try {
+                    registry.refresh()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    loaded = false
+                    failed = true
                 }
             }
-        ) { Text(stringResource(Res.string.telegram_sources_load)) }
+        }
+    }
 
-        if (driveId != null && selected.isNotEmpty()) {
+    val known = sources.associateBy { it.chatId }
+    val driveNames = drives.associate { it.chatId to it.displayName }
+    val excluded = driveNames.keys + account.destinations.values + listOfNotNull(driveId)
+    val offered = if (loaded) sources.filter { it.chatId !in account.sources && it.chatId !in excluded } else emptyList()
+    val ownsSources = account.sources.values.any { it.driveId == driveId && it.deviceId == prefs.telegramSyncDeviceId }
+    val automatic = driveId?.toString() in prefs.telegramSyncAutomaticDrives
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(Res.string.telegram_sources_account_description))
+        if (encrypted) Text(stringResource(Res.string.telegram_sources_encryption))
+        TextButton(enabled = !busy, onClick = { run { load() } }) {
+            Text(stringResource(Res.string.telegram_sources_load))
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (failed) Text(stringResource(Res.string.telegram_sources_failed), color = MaterialTheme.colorScheme.error)
+        imported?.let { Text(stringResource(Res.string.telegram_sources_imported, it)) }
+
+        Text(stringResource(Res.string.telegram_sources_already), style = MaterialTheme.typography.titleMedium)
+        if (loaded && account.sources.isEmpty()) Text(stringResource(Res.string.telegram_sources_none_configured))
+        for (source in account.sources.values) {
+            val chat = known[source.sourceId]
+            val own = source.deviceId == prefs.telegramSyncDeviceId
+            val destination = driveNames[source.driveId] ?: stringResource(Res.string.telegram_sources_other_drive)
+            ListItem(
+                headlineContent = {
+                    Text(chat?.let { sourceTitle(it) }
+                        ?: stringResource(Res.string.telegram_sources_unknown, source.sourceId.toString()))
+                },
+                supportingContent = {
+                    Text(stringResource(
+                        when {
+                            !own && source.cursor != null -> Res.string.telegram_sources_synced_elsewhere
+                            !own -> Res.string.telegram_sources_another_device
+                            source.cursor != null -> Res.string.telegram_sources_already_copied
+                            else -> Res.string.telegram_sources_pending
+                        }, destination
+                    ))
+                }
+            )
+        }
+
+        if (loaded && ownsSources && driveId != null && !encrypted) {
             ListItem(
                 headlineContent = { Text(stringResource(Res.string.telegram_sources_automatic)) },
                 supportingContent = { Text(stringResource(Res.string.telegram_sources_automatic_help)) },
                 trailingContent = {
-                    Switch(
-                        checked = automatic,
-                        enabled = !busy && !encrypted,
-                        onCheckedChange = { enabled ->
-                            scope.launch {
-                                settings.update {
-                                    val key = driveId.toString()
-                                    it.copy(telegramSyncAutomaticDrives = if (enabled) {
-                                        it.telegramSyncAutomaticDrives + key
-                                    } else {
-                                        it.telegramSyncAutomaticDrives - key
-                                    })
-                                }
+                    Switch(checked = automatic, enabled = !busy, onCheckedChange = { enabled ->
+                        scope.launch {
+                            settings.update {
+                                val id = driveId.toString()
+                                it.copy(telegramSyncAutomaticDrives = if (enabled) {
+                                    it.telegramSyncAutomaticDrives + id
+                                } else {
+                                    it.telegramSyncAutomaticDrives - id
+                                })
                             }
                         }
-                    )
+                    })
                 }
             )
+            Button(enabled = !busy, onClick = { run {
+                imported = 0
+                registry.synchronize(driveId, sources, files) { imported = (imported ?: 0) + it }
+            } }) {
+                Text(stringResource(Res.string.telegram_sources_new_files))
+            }
         }
-        if (sources.any { it.chatId in selected }) {
-            Button(
-                enabled = !busy && !encrypted,
-                onClick = {
-                    busy = true
-                    failed = false
-                    imported = 0
-                    scope.launch {
-                        try {
-                            val id = requireNotNull(driveId)
-                            syncTelegramSources(id, sources.filter { it.chatId in selected }, telegram, files, settings) { count ->
-                                imported = (imported ?: 0) + count
-                            }
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (_: Exception) {
-                            failed = true
-                        } finally {
-                            busy = false
-                        }
-                    }
-                }
-            ) { Text(stringResource(Res.string.telegram_sources_sync_now)) }
-        }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        imported?.let { Text(stringResource(Res.string.telegram_sources_imported, it)) }
-        if (failed) Text(stringResource(Res.string.telegram_sources_failed))
-    }
-    for (source in sources) {
-        key(source.chatId) {
+
+        Text(stringResource(Res.string.telegram_sources_available), style = MaterialTheme.typography.titleMedium)
+        if (loaded && offered.isEmpty()) Text(stringResource(Res.string.telegram_sources_none_available))
+        for (source in offered) {
             ListItem(
-                headlineContent = {
-                    Text(if (source.isSavedMessages) stringResource(Res.string.telegram_sources_saved) else source.title)
-                },
-                leadingContent = {
-                    Checkbox(
-                        checked = source.chatId in selected,
-                        enabled = !busy && !encrypted,
-                        onCheckedChange = { checked ->
-                            if (driveId != null) scope.launch {
-                                settings.update {
-                                    val key = "$driveId:${source.chatId}"
-                                    it.copy(telegramSyncSources = if (checked) {
-                                        it.telegramSyncSources + key
-                                    } else {
-                                        it.telegramSyncSources - key
-                                    })
-                                }
-                            }
+                headlineContent = { Text(sourceTitle(source)) },
+                trailingContent = {
+                    TextButton(enabled = !busy && driveId != null && !encrypted, onClick = {
+                        run {
+                            val id = requireNotNull(driveId)
+                            registry.assign(source.chatId, id)
+                            imported = 0
+                            registry.synchronize(id, listOf(source), files) { imported = (imported ?: 0) + it }
                         }
-                    )
+                    }) { Text(stringResource(Res.string.telegram_sources_add)) }
                 }
             )
         }
     }
 }
+
+@Composable
+private fun sourceTitle(source: TelegramMediaSource): String =
+    if (source.isSavedMessages) stringResource(Res.string.telegram_sources_saved) else source.title

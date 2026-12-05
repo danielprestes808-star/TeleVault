@@ -371,7 +371,10 @@ class SettingsViewModel(
                 .onFailure { notify(UiText.Resource(Res.string.settings_reset_failed)) }
             runCatching {
                 settingsRepository.update {
-                    it.copy(storageChatId = null, backupFolders = emptySet())
+                    it.copy(storageChatId = null, backupFolders = emptySet(),
+                                telegramSyncSources = emptySet(),
+                                telegramSyncCursors = emptySet(),
+                                telegramSyncAutomaticDrives = emptySet())
                 }
             }
             refreshGalleryAlbums()
@@ -567,7 +570,10 @@ class SettingsViewModel(
                             it.copy(
                                 onboardingComplete = false,
                                 storageChatId = null,
-                                backupFolders = emptySet()
+                                backupFolders = emptySet(),
+                                telegramSyncSources = emptySet(),
+                                telegramSyncCursors = emptySet(),
+                                telegramSyncAutomaticDrives = emptySet()
                             )
                         }
                     }
