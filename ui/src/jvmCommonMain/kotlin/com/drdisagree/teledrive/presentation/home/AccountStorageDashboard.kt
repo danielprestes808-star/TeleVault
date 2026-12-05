@@ -23,6 +23,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clip
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.drdisagree.teledrive.presentation.components.FileThumbnail
+import kotlinx.coroutines.flow.Flow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +51,7 @@ internal fun AccountStorageDashboard(
     selected: Map<DriveOrigin, Long>,
     busy: Boolean,
     onRefresh: () -> Unit,
+    previewFor: (Long) -> Flow<BackupCardPreview>,
     onOpenMedia: (Long, String) -> Unit,
     onOpenDrive: (Long) -> Unit,
     onTransfers: () -> Unit
@@ -105,7 +114,7 @@ internal fun AccountStorageDashboard(
                         DriveOrigin.COMPUTER -> Res.string.account_storage_pc to Icons.Filled.Computer
                         DriveOrigin.UNCLASSIFIED -> Res.string.account_storage_other to Icons.Filled.Storage
                     }
-                    DriveGroup(stringResource(label), icon, matches, chosen, busy, onOpenMedia, onOpenDrive)
+                    DriveGroup(stringResource(label), icon, matches, chosen, busy, previewFor, onOpenMedia, onOpenDrive)
                 }
             }
         }
@@ -130,6 +139,7 @@ private fun DriveGroup(
     drives: List<DriveChannel>,
     selectedId: Long?,
     busy: Boolean,
+    previewFor: (Long) -> Flow<BackupCardPreview>,
     onOpenMedia: (Long, String) -> Unit,
     onOpenDrive: (Long) -> Unit
 ) {
@@ -147,6 +157,8 @@ private fun DriveGroup(
             )
         }
         drives.forEach { drive ->
+            val preview by remember(drive.chatId, previewFor) { previewFor(drive.chatId) }
+                .collectAsStateWithLifecycle(BackupCardPreview())
             Card(
                 onClick = { onOpenDrive(drive.chatId) },
                 enabled = !busy,
@@ -178,6 +190,24 @@ private fun DriveGroup(
                     }
                     TextButton(enabled = !busy, onClick = { onOpenMedia(drive.chatId, "$title · ${drive.displayName}") }) {
                         Text(stringResource(Res.string.backup_media_action))
+                    }
+                }
+                if (preview.media.isNotEmpty() || preview.lastBackup != null) {
+                    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (preview.media.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                preview.media.forEach { file ->
+                                    key(file.id) {
+                                        FileThumbnail(file, Modifier.size(56.dp).clip(MaterialTheme.shapes.small))
+                                    }
+                                }
+                            }
+                        }
+                        preview.lastBackup?.let { date ->
+                            Text(stringResource(Res.string.backup_card_last, Formatters.dateTime(date)),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }

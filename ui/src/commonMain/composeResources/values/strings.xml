@@ -1159,4 +1159,5 @@
     <string name="explorer_mounted">Drive %1$s: mounted. Closing the window minimizes TeleVault.</string>
     <string name="explorer_options">Drive %1$s: · Options</string>
     <string name="explorer_write_paused">To edit files in Explorer, reopen the mounted backup in TeleVault.</string>
+    <string name="backup_card_last">Last backup · %1$s</string>
 </resources>

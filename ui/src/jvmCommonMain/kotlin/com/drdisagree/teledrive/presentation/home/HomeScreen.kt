@@ -336,6 +336,7 @@ fun HomeScreen(
                     state = state,
                     drives = accountDrives,
                     selected = accountState.destinations,
+                    previewFor = viewModel::backupPreview,
                     busy = findingDrives,
                     onRefresh = { viewModel.refreshAccountDrives() },
                     onOpenDrive = { viewModel.openAccountDrive(it, onOpenActiveFiles) },

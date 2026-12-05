@@ -1,5 +1,12 @@
 package com.drdisagree.teledrive.presentation.home
 
+import com.drdisagree.teledrive.core.telegram.TelegramClient
+import com.drdisagree.teledrive.core.common.runCatchingCancellable
+import com.drdisagree.teledrive.data.local.dao.StorageChannelDao
+import com.drdisagree.teledrive.data.mapper.toDomain
+import com.drdisagree.teledrive.domain.model.DriveFile
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drdisagree.teledrive.core.common.AppResult
@@ -55,6 +62,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class BackupCardPreview(val media: List<DriveFile> = emptyList(), val lastBackup: Long? = null)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val fileRepository: FileRepository,
@@ -68,6 +77,8 @@ class HomeViewModel(
     private val appLockManager: AppLockManager,
     private val settingsRepository: SettingsRepository,
     private val fileDao: FileDao,
+    private val storageChannels: StorageChannelDao,
+    private val telegram: TelegramClient,
     private val activeChannel: ActiveChannel,
     private val accountRegistry: AccountSyncRegistry,
     private val channelRepository: ChannelRepository,
@@ -92,6 +103,20 @@ class HomeViewModel(
 
     val accountDrives: StateFlow<List<DriveChannel>> = channelRepository.observeChannels()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun backupPreview(chatId: Long): Flow<BackupCardPreview> {
+        val remoteDate = storageChannels.latestBackedUpMessage(chatId).distinctUntilChanged()
+            .mapLatest { messageId ->
+                messageId?.let {
+                    runCatchingCancellable { telegram.getDocument(chatId, it)?.dateSeconds }
+                        .getOrNull()?.takeIf { seconds -> seconds > 0 }?.times(1000L)
+                }
+            }.onStart { emit(null) }
+        return combine(storageChannels.recentBackupMedia(chatId), storageChannels.lastRecordedBackup(chatId), remoteDate) {
+                media, recorded, remote ->
+            BackupCardPreview(media.map { it.toDomain() }, listOfNotNull(recorded, remote).maxOrNull())
+        }.distinctUntilChanged()
+    }
 
     val accountState = accountRegistry.state
 

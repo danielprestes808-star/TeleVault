@@ -1155,4 +1155,5 @@
     <string name="explorer_mounted">Unidade %1$s: montada. Fechar a janela minimiza o TeleVault.</string>
     <string name="explorer_options">Unidade %1$s: · Opções</string>
     <string name="explorer_write_paused">Para editar arquivos pelo Explorador, volte ao backup montado no TeleVault.</string>
+    <string name="backup_card_last">Último backup · %1$s</string>
 </resources>

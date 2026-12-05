@@ -5,10 +5,25 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.drdisagree.teledrive.data.local.entity.StorageChannelEntity
+import com.drdisagree.teledrive.data.local.entity.FileEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface StorageChannelDao {
+
+    @Query("""SELECT * FROM files WHERE chatId = :chatId AND messageId IS NOT NULL
+        AND backupState = 'BACKED_UP' AND category IN ('IMAGE', 'VIDEO')
+        AND trashedAt IS NULL AND isHidden = 0 AND isArchived = 0
+        ORDER BY messageId DESC, id LIMIT 3""")
+    fun recentBackupMedia(chatId: Long): Flow<List<FileEntity>>
+
+    @Query("""SELECT MAX(messageId) FROM files WHERE chatId = :chatId
+        AND backupState = 'BACKED_UP' AND trashedAt IS NULL""")
+    fun latestBackedUpMessage(chatId: Long): Flow<Long?>
+
+    @Query("SELECT MAX(backedUpAt) FROM backup_records WHERE chatId = :chatId")
+    fun lastRecordedBackup(chatId: Long): Flow<Long?>
+
 
     @Query("SELECT * FROM storage_channels ORDER BY lastOpenedAt DESC")
     fun observeAll(): Flow<List<StorageChannelEntity>>
