@@ -524,6 +524,9 @@ private fun navigateTopLevel(
     destination: TopLevelDestination
 ) {
     if (!navController.isReadyForNavigation) return
+    if (destination == TopLevelDestination.HOME && navController.popBackStack(Route.Home, inclusive = false)) {
+        return
+    }
     while (navController.previousBackStackEntry?.destination?.hasRoute(Route.Home::class) == false) {
         if (!navController.popBackStack()) break
     }

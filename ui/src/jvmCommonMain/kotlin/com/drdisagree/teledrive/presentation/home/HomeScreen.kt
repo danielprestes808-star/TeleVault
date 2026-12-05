@@ -109,6 +109,13 @@ import com.drdisagree.teledrive.presentation.components.rememberKeyboardCollecti
 import com.drdisagree.teledrive.presentation.navigation.LocalBottomBarInset
 import com.drdisagree.teledrive.presentation.platform.LocalPermissionRequester
 import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
+import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
+import com.drdisagree.teledrive.presentation.settings.SettingsSectionType
+import com.drdisagree.teledrive.resources.common_storage_channels
+import com.drdisagree.teledrive.resources.home_drive_actions
+import com.drdisagree.teledrive.resources.home_manage_drives
+import com.drdisagree.teledrive.resources.nav_home
+import androidx.compose.material.icons.filled.Storage
 import com.drdisagree.teledrive.presentation.preview.PreviewSequence
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.app_backed_up
@@ -181,6 +188,7 @@ fun HomeScreen(
     onOpenTransfers: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenChannels: () -> Unit,
+    onOpenDriveTool: (SettingsSectionType) -> Unit,
     onOpenCollection: (CollectionType) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenBackupSettings: () -> Unit,
@@ -248,7 +256,7 @@ fun HomeScreen(
         snackbarHost = { BottomBarSnackbarHost(snackbarHostState) },
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text(stringResource(Res.string.app_name)) },
+                title = { Text(stringResource(Res.string.nav_home)) },
                 subtitle = {
                     AnimatedVisibility(
                         visible = status != null,
@@ -318,6 +326,12 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item(key = "drive-actions") {
+                DriveActions(
+                    onOpenChannels = onOpenChannels,
+                    onOpenDriveTool = onOpenDriveTool
+                )
+            }
             item(key = "search") {
                 DriveSearchBar(onClick = onOpenSearch)
             }
@@ -467,6 +481,45 @@ fun HomeScreen(
                         onOpenTrash = onOpenTrash
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DriveActions(
+    onOpenChannels: () -> Unit,
+    onOpenDriveTool: (SettingsSectionType) -> Unit
+) {
+    val explorer = LocalPlatformScreens.current.supportsExplorerDrive
+    val tools = if (explorer) {
+        listOf(SettingsSectionType.EXPLORER_DRIVE, SettingsSectionType.TELEGRAM_SOURCES)
+    } else {
+        listOf(SettingsSectionType.TELEGRAM_SOURCES)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(Res.string.home_drive_actions),
+            style = MaterialTheme.typography.titleMedium
+        )
+        GroupedList(horizontalPadding = 0.dp) {
+            for (tool in tools) {
+                add {
+                    CollectionRow(
+                        icon = tool.icon,
+                        title = stringResource(tool.titleRes),
+                        subtitle = stringResource(tool.subtitleRes),
+                        onClick = { onOpenDriveTool(tool) }
+                    )
+                }
+            }
+            add {
+                CollectionRow(
+                    icon = Icons.Filled.Storage,
+                    title = stringResource(Res.string.common_storage_channels),
+                    subtitle = stringResource(Res.string.home_manage_drives),
+                    onClick = onOpenChannels
+                )
             }
         }
     }

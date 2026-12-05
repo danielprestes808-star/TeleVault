@@ -1094,4 +1094,6 @@
     <string name="telegram_sources_automatic">Sincronizar automaticamente</string>
     <string name="telegram_sources_automatic_help">Verifica as conversas selecionadas a cada 15 minutos enquanto o TeleVault está aberto.</string>
     <string name="explorer_drive_subtitle">Monte uma letra de unidade e acesse arquivos pelo Explorador</string>
+    <string name="home_drive_actions">Ações do drive</string>
+    <string name="home_manage_drives">Escolha um drive existente ou configure um novo</string>
 </resources>

@@ -1098,4 +1098,6 @@
     <string name="telegram_sources_automatic">Sync automatically</string>
     <string name="telegram_sources_automatic_help">Check selected chats every 15 minutes while TeleVault is open.</string>
     <string name="explorer_drive_subtitle">Mount a drive letter and browse files in Explorer</string>
+    <string name="home_drive_actions">Drive actions</string>
+    <string name="home_manage_drives">Choose an existing drive or set up a new one</string>
 </resources>
