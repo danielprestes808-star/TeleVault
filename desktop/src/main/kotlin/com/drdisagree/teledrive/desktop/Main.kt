@@ -132,7 +132,10 @@ fun main() {
             }
             LaunchedEffect(darkTitleBar) { WindowsTitleBar.setDark(window, darkTitleBar) }
             CompositionLocalProvider(LocalFullscreenController provides fullscreenController) {
-                ProvideDesktopPlatformActions {
+                ProvideDesktopPlatformActions(onInstallStarted = {
+                    getKoin().get<ExplorerMountController>().close()
+                    exitApplication()
+                }) {
                     TeleDriveApp(
                         pendingShare = getKoin().get<PendingShare>(),
                         notificationDestination = null,

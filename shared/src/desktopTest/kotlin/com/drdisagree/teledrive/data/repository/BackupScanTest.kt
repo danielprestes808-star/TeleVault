@@ -61,6 +61,25 @@ class BackupScanTest {
     }
 
     @Test
+    fun `computer backup keeps the chosen folder as a topic and preserves subfolders`() = runBlocking {
+        val nested = File(media, "Projects").apply { mkdirs() }
+        val document = File(nested, "report.txt").apply { writeText("report") }
+
+        val result = backups(exclude = null, selectedFolders = setOf(media.absolutePath))
+            .startComputerBackup(TEST_CHAT)
+
+        assertTrue(result is AppResult.Success && result.value != null)
+        val folders = database.folderDao()
+        val topic = folders.childrenOf(null, TEST_CHAT).single()
+        assertEquals("Media", topic.name)
+        assertEquals(listOf(topic.id), topicRequests)
+        val folder = folders.childrenOf(topic.id, TEST_CHAT).single()
+        assertEquals("Projects", folder.name)
+        assertEquals(folder.id, database.fileDao().byLocalPath(document.absolutePath, TEST_CHAT)?.folderId)
+        assertEquals(1, harness.folderPaths.topicIdOf(folder.id))
+    }
+
+    @Test
     fun `a scan creates drive folders only for files it backs up`() = runBlocking {
         File(media, "Images").mkdirs()
         File(media, "Images/a.jpg").writeText("a")
@@ -410,6 +429,7 @@ class BackupScanTest {
 
             override suspend fun ensureFolderTopic(folderId: String): Int? {
                 topicRequests.add(folderId)
+                database.folderDao().setTopicId(folderId, 1)
                 return 1
             }
         },
@@ -418,6 +438,8 @@ class BackupScanTest {
                 selectedFolders ?: setOf(media.absolutePath)
 
             override suspend fun backupAllStorage(chatId: Long) = selectedFolders == null
+
+            override suspend fun supportsTopics(chatId: Long) = chatId == TEST_CHAT
         },
         storagePaths = paths,
         albumSource = albums,

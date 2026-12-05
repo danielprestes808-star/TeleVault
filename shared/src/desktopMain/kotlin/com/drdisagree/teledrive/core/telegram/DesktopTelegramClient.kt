@@ -550,8 +550,9 @@ class DesktopTelegramClient(
                 false
             )
         )
-        SafeLog.d(TAG, "Created an additional storage group")
-        return StorageChannel(chatId = chat.id, title = title, documentCount = 0, isForum = true)
+        val forum = awaitForumFlag(chat.id)
+        SafeLog.d(TAG, "Created an additional storage group (isForum=$forum)")
+        return StorageChannel(chatId = chat.id, title = title, documentCount = 0, isForum = forum)
     }
 
     private suspend fun awaitForumFlag(chatId: Long): Boolean {

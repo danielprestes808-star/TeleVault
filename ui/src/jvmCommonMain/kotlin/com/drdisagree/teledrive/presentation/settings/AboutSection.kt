@@ -157,7 +157,7 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
             release = available.release,
             onDownload = {
                 viewModel.dismissUpdate()
-                urlOpener.open(available.release.pageUrl)
+                urlOpener.open(available.release.downloadUrl)
             },
             onDismiss = viewModel::dismissUpdate
         )

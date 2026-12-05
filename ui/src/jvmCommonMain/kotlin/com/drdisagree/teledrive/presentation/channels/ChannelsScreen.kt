@@ -87,6 +87,10 @@ import com.drdisagree.teledrive.presentation.components.keyboardCollectionItem
 import com.drdisagree.teledrive.presentation.components.liftedTopAppBarColors
 import com.drdisagree.teledrive.presentation.components.rememberKeyboardCollection
 import com.drdisagree.teledrive.presentation.components.rememberToolbarLift
+import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
+import com.drdisagree.teledrive.resources.pc_backup_create_group
+import com.drdisagree.teledrive.resources.pc_backup_new_group_description
+import com.drdisagree.teledrive.resources.pc_backup_default_name
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.channels_channel_container
 import com.drdisagree.teledrive.resources.channels_encrypted_files
@@ -130,6 +134,7 @@ fun ChannelsScreen(
     onBack: () -> Unit,
     viewModel: ChannelsViewModel = koinViewModel()
 ) {
+    val pc = LocalPlatformScreens.current.supportsComputerBackup
     val channels by viewModel.channels.collectAsStateWithLifecycle()
     val topics by viewModel.topics.collectAsStateWithLifecycle()
     val availableForums by viewModel.availableForums.collectAsStateWithLifecycle()
@@ -148,8 +153,12 @@ fun ChannelsScreen(
 
     if (showCreate) {
         ChannelNameDialog(
-            title = stringResource(Res.string.channels_new_drive),
-            description = stringResource(Res.string.channels_creates_private_channel_account),
+            title = stringResource(if (pc) Res.string.pc_backup_create_group else Res.string.channels_new_drive),
+            description = stringResource(
+                if (pc) Res.string.pc_backup_new_group_description
+                else Res.string.channels_creates_private_channel_account
+            ),
+            initialValue = if (pc) stringResource(Res.string.pc_backup_default_name) else "",
             confirmLabel = stringResource(Res.string.common_create),
             onConfirm = { label ->
                 showCreate = false
@@ -239,7 +248,9 @@ fun ChannelsScreen(
                     onDismissRequest = { showDriveOptions = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.channels_new_drive)) },
+                        text = {
+                            Text(stringResource(if (pc) Res.string.pc_backup_create_group else Res.string.channels_new_drive))
+                        },
                         onClick = {
                             showDriveOptions = false
                             showCreate = true
@@ -283,6 +294,21 @@ fun ChannelsScreen(
             contentPadding = padding.add(horizontal = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (pc) {
+                item(key = "pc-drive-actions") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = { showCreate = true }) {
+                            Text(stringResource(Res.string.pc_backup_create_group))
+                        }
+                        OutlinedButton(onClick = {
+                            showForumPicker = true
+                            viewModel.findExistingForums()
+                        }) {
+                            Text(stringResource(Res.string.channels_use_existing_group))
+                        }
+                    }
+                }
+            }
             itemsIndexed(channels, key = { _, it -> it.chatId }) { index, channel ->
                 ChannelRow(
                     channel = channel,

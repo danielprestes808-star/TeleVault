@@ -37,6 +37,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+internal enum class MountFailure { RCLONE_MISSING, WINFSP_MISSING, LETTER_IN_USE, START_FAILED }
+internal class MountException(val failure: MountFailure) : IllegalStateException(failure.name)
+
 internal class ExplorerMount(
     private val driveId: Long,
     private val files: FileRepository,
@@ -59,12 +62,13 @@ internal class ExplorerMount(
     private val mutations = Mutex()
 
     fun start(letter: Char): Process {
-        require(letter in 'D'..'Z' && !Files.exists(Path.of("$letter:\\")))
-        val executable = System.getenv("PATH").orEmpty().split(java.io.File.pathSeparator)
-            .filter(String::isNotBlank)
-            .map { Path.of(it.trim('"')).resolve("rclone.exe") }
-            .firstOrNull { it.isAbsolute && Files.isRegularFile(it) }
-            ?: error("rclone.exe was not found on PATH")
+        require(letter in 'D'..'Z')
+        if (Files.exists(Path.of("$letter:\\"))) throw MountException(MountFailure.LETTER_IN_USE)
+        val executable = findRclone() ?: throw MountException(MountFailure.RCLONE_MISSING)
+        val winFspInstalled = sequenceOf("ProgramFiles(x86)", "ProgramFiles")
+            .mapNotNull(System::getenv)
+            .any { Files.isRegularFile(Path.of(it, "WinFsp", "bin", "winfsp-x64.dll")) }
+        if (!winFspInstalled) throw MountException(MountFailure.WINFSP_MISSING)
         val url = startServer()
         val command = mutableListOf(
             executable.toString(), "mount", ":webdav:", "$letter:", "--webdav-vendor", "other",
@@ -76,6 +80,16 @@ internal class ExplorerMount(
             redirectErrorStream(true)
             redirectOutput(ProcessBuilder.Redirect.DISCARD)
         }.start().also { process = it }
+    }
+
+    private fun findRclone(): Path? {
+        val bundled = System.getProperty("compose.application.resources.dir")
+            ?.let { Path.of(it, "rclone", "rclone.exe").toAbsolutePath() }
+        if (bundled != null && Files.isRegularFile(bundled)) return bundled
+        return System.getenv("PATH").orEmpty().split(java.io.File.pathSeparator).asSequence()
+            .filter(String::isNotBlank)
+            .mapNotNull { runCatching { Path.of(it.trim('"')).resolve("rclone.exe") }.getOrNull() }
+            .firstOrNull { it.isAbsolute && Files.isRegularFile(it) }
     }
 
     internal fun startServer(): URI {

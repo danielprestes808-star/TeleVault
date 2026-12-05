@@ -5,6 +5,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 interface PlatformScreens {
 
+    val supportsComputerBackup: Boolean get() = false
+
     val supportsExplorerDrive: Boolean get() = false
 
     @Composable

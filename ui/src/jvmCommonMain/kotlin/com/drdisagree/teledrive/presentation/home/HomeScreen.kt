@@ -491,11 +491,11 @@ private fun DriveActions(
     onOpenChannels: () -> Unit,
     onOpenDriveTool: (SettingsSectionType) -> Unit
 ) {
-    val explorer = LocalPlatformScreens.current.supportsExplorerDrive
-    val tools = if (explorer) {
-        listOf(SettingsSectionType.EXPLORER_DRIVE, SettingsSectionType.TELEGRAM_SOURCES)
-    } else {
-        listOf(SettingsSectionType.TELEGRAM_SOURCES)
+    val platform = LocalPlatformScreens.current
+    val tools = buildList {
+        if (platform.supportsComputerBackup) add(SettingsSectionType.PC_BACKUP)
+        if (platform.supportsExplorerDrive) add(SettingsSectionType.EXPLORER_DRIVE)
+        add(SettingsSectionType.TELEGRAM_SOURCES)
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(

@@ -1,3 +1,6 @@
+import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.net.URI
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
@@ -131,6 +134,47 @@ if (System.getProperty("os.name").lowercase().contains("win")) {
         into(layout.buildDirectory.dir("appResources/windows-x64/vlc"))
     }
 
+    val rcloneVersion = "1.76.0"
+    val rcloneArchive = "rclone-v$rcloneVersion-windows-amd64"
+    val rcloneZip = layout.buildDirectory.file("rclone/$rcloneArchive.zip")
+    val downloadRclone = tasks.register("downloadRclone") {
+        outputs.file(rcloneZip)
+        doLast {
+            val archive = rcloneZip.get().asFile
+            archive.parentFile.mkdirs()
+            val temporary = File(archive.parentFile, "${archive.name}.part")
+            try {
+                val connection = URI("https://downloads.rclone.org/v$rcloneVersion/${archive.name}")
+                    .toURL().openConnection().apply {
+                        connectTimeout = 30_000
+                        readTimeout = 120_000
+                    }
+                connection.getInputStream().use { input ->
+                    temporary.outputStream().use { input.copyTo(it) }
+                }
+                val sha256 = MessageDigest.getInstance("SHA-256")
+                    .digest(temporary.readBytes()).joinToString("") { "%02x".format(it) }
+                check(sha256 == "8b4fd2737ade4e70c057ef4a49deb7cffe94b0fb9d7587c189d149823f21a1dc") {
+                    "Rclone archive checksum mismatch"
+                }
+                Files.move(
+                    temporary.toPath(), archive.toPath(), StandardCopyOption.REPLACE_EXISTING
+                )
+            } finally {
+                temporary.delete()
+            }
+        }
+    }
+    val prepareRclone = tasks.register<Copy>("prepareRclone") {
+        dependsOn(downloadRclone)
+        from(zipTree(rcloneZip)) {
+            include("$rcloneArchive/rclone.exe", "$rcloneArchive/git-log.txt", "$rcloneArchive/README.txt")
+            eachFile { relativePath = RelativePath(true, name) }
+            includeEmptyDirs = false
+        }
+        into(layout.buildDirectory.dir("appResources/windows-x64/rclone"))
+    }
+
     tasks.matching {
         it.name in setOf(
             "run",
@@ -141,7 +185,7 @@ if (System.getProperty("os.name").lowercase().contains("win")) {
             "createDistributable",
             "packageDistributionForCurrentOS"
         ) || it.name.startsWith("prepareAppResources")
-    }.configureEach { dependsOn(prepareVlcNatives) }
+    }.configureEach { dependsOn(prepareVlcNatives, prepareRclone) }
 }
 
 if (System.getProperty("os.name").lowercase().contains("mac")) {

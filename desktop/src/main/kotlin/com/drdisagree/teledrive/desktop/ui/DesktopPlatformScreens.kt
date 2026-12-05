@@ -5,6 +5,8 @@ import com.drdisagree.teledrive.presentation.platform.PlatformScreens
 
 object DesktopPlatformScreens : PlatformScreens {
 
+    override val supportsComputerBackup = true
+
     override val supportsExplorerDrive: Boolean =
         System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 

@@ -3,6 +3,8 @@ package com.drdisagree.teledrive.desktop.ui
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.drdisagree.teledrive.desktop.update.WindowsReleaseInstaller
+import com.drdisagree.teledrive.presentation.platform.LocalReleaseInstaller
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.drdisagree.teledrive.desktop.BuildInfo
@@ -47,7 +49,10 @@ import javax.swing.JFileChooser
 import kotlin.concurrent.thread
 
 @Composable
-fun ProvideDesktopPlatformActions(content: @Composable () -> Unit) {
+fun ProvideDesktopPlatformActions(onInstallStarted: () -> Unit, content: @Composable () -> Unit) {
+    val installer = remember(onInstallStarted) {
+        if (DesktopPlatformScreens.supportsExplorerDrive) WindowsReleaseInstaller(onInstallStarted) else null
+    }
     val capabilities = koinInject<PlatformCapabilities>()
     val urlOpener = remember {
         UrlOpener { url ->
@@ -145,6 +150,7 @@ fun ProvideDesktopPlatformActions(content: @Composable () -> Unit) {
         LocalAppVersion provides BuildInfo.VERSION,
         LocalDownloadLocationConfigurable provides true,
         LocalPlatformScreens provides DesktopPlatformScreens,
+        LocalReleaseInstaller provides installer,
         LocalFileRevealer provides fileRevealer,
         LocalPlatformCapabilities provides capabilities,
         content = content

@@ -76,9 +76,10 @@ fun SettingsScreen(
         ) {
             Spacer(Modifier.height(8.dp))
             val capabilities = LocalPlatformCapabilities.current
-            val supportsExplorer = LocalPlatformScreens.current.supportsExplorerDrive
+            val platform = LocalPlatformScreens.current
             val hiddenSections = buildSet {
-                if (!supportsExplorer) add(SettingsSectionType.EXPLORER_DRIVE)
+                if (!platform.supportsExplorerDrive) add(SettingsSectionType.EXPLORER_DRIVE)
+                if (!platform.supportsComputerBackup) add(SettingsSectionType.PC_BACKUP)
                 if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
                 if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
             }

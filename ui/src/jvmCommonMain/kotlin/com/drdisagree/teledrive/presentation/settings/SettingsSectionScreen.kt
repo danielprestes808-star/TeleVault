@@ -325,6 +325,9 @@ fun SettingsSectionScreen(
                     onOpenAlbums = onOpenAlbums
                 )
 
+                SettingsSectionType.PC_BACKUP ->
+                    PcBackupSection(state.preferences.storageChatId, viewModel, onOpenChannels)
+
                 SettingsSectionType.TELEGRAM_SOURCES -> TelegramSourcesSection(
                     driveId = state.preferences.storageChatId,
                     encrypted = state.preferences.encryptFiles

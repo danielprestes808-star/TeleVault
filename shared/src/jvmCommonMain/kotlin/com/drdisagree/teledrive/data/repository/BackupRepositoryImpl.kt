@@ -6,6 +6,7 @@ import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
 import com.drdisagree.teledrive.core.files.AppStoragePaths
 import com.drdisagree.teledrive.core.files.Hashing
+import com.drdisagree.teledrive.core.files.FileNameUtils
 import com.drdisagree.teledrive.core.files.MimeTypes
 import com.drdisagree.teledrive.core.media.MediaAlbum
 import com.drdisagree.teledrive.core.media.MediaAlbumSource
@@ -83,20 +84,44 @@ class BackupRepositoryImpl(
     override suspend fun startBackup(trigger: BackupTrigger): AppResult<String?> =
         withContext(dispatchers.io) { scanLock.withLock { runBackup(trigger) } }
 
-    private suspend fun runBackup(trigger: BackupTrigger): AppResult<String?> {
+    override suspend fun startComputerBackup(chatId: Long): AppResult<String?> =
+        withContext(dispatchers.io) { scanLock.withLock { runBackup(BackupTrigger.MANUAL, chatId) } }
+
+    private suspend fun runBackup(trigger: BackupTrigger, computerChatId: Long? = null): AppResult<String?> {
         if (backupDao.activeSession() != null) {
             return AppResult.Failure(AppError.BackupAlreadyRunning)
         }
 
         val prefs = settingsRepository.preferences.first()
         val activeChatId = prefs.storageChatId
+        if (computerChatId != null &&
+            (activeChatId != computerChatId || !channelRepository.supportsTopics(computerChatId))
+        ) {
+            return AppResult.Failure(AppError.UnsupportedOperation("Choose an active supergroup with Topics."))
+        }
         val folders = if (activeChatId != null) {
             channelRepository.backupFolders(activeChatId)
         } else {
             emptySet()
         }
         val allStorage = activeChatId == null || channelRepository.backupAllStorage(activeChatId)
-        val selectedFolders = if (allStorage) defaultBackupRoots() else folders
+        val selectedFolders = if (allStorage && computerChatId == null) defaultBackupRoots() else folders
+        val computerRoots = if (computerChatId == null) emptyList() else selectedFolders.map(::File)
+            .filter(File::isDirectory).map { it.toPath().toAbsolutePath().normalize() }.distinct()
+        val topicFolders = mutableMapOf<java.nio.file.Path, String>()
+        for (root in computerRoots) {
+            val base = FileNameUtils.sanitize(root.fileName?.toString() ?: "PC backup")
+            val sameName = computerRoots.count { it.fileName?.toString().equals(base, ignoreCase = true) }
+            val label = if (sameName > 1) {
+                val suffix = UUID.nameUUIDFromBytes(root.toString().encodeToByteArray()).toString().take(8)
+                "${base.take(240)} ($suffix)"
+            } else base
+            val folderId = requireNotNull(folderPathResolver.resolveOrCreate(label, chatId = computerChatId))
+            if (fileRepository.ensureFolderTopic(folderId) == null) {
+                return AppResult.Failure(AppError.UnsupportedOperation("Could not prepare Telegram topic: $label"))
+            }
+            topicFolders[root] = folderId
+        }
         // The gallery is read straight from the device, so albums need no folder selection.
         val albums = runCatching { albumSource.albums() }
             .onFailure { SafeLog.w(TAG, "Could not read gallery albums", it) }
@@ -134,13 +159,22 @@ class BackupRepositoryImpl(
                 SafeLog.w(TAG, "Backup folder cannot be read: $folderPath")
                 continue
             }
+            val realRoot = if (computerChatId != null) runCatching { root.toPath().toRealPath() }.getOrNull() else null
+            val visited = mutableSetOf<java.nio.file.Path>()
+            if (computerChatId != null && realRoot == null) continue
             root.walkTopDown()
                 .onEnter { dir ->
-                    dir == root || (
-                            (!skipHidden || !isHiddenName(dir)) && !isSystemDirectory(dir, root)
-                            )
+                    val allowed = dir == root ||
+                        ((!skipHidden || !isHiddenName(dir)) && !isSystemDirectory(dir, root))
+                    allowed && (realRoot == null || runCatching {
+                        val real = dir.toPath().toRealPath()
+                        real.startsWith(realRoot) && visited.add(real)
+                    }.getOrDefault(false))
                 }
-                .filter { it.isFile && it.length() > 0 }
+                .filter {
+                    it.isFile && it.length() > 0 && (realRoot == null ||
+                        runCatching { it.toPath().toRealPath().startsWith(realRoot) }.getOrDefault(false))
+                }
                 .forEach { file ->
                     val path = canonicalOf(file.absolutePath)
                     when {
@@ -221,9 +255,14 @@ class BackupRepositoryImpl(
                 contentHashProvider = { Hashing.sha256(candidate) }
             )
             if (decision == BackupDecision.BACKUP) {
-                planned.add(
-                    PlannedUpload(file = candidate, media = null, folderId = null, recordKey = null)
-                )
+                val folderId = if (computerChatId != null) {
+                    val parent = candidate.toPath().toAbsolutePath().normalize().parent
+                    val root = topicFolders.keys.filter { parent.startsWith(it) }.maxByOrNull { it.nameCount }
+                        ?: continue
+                    val relative = root.relativize(parent).joinToString("/") { FileNameUtils.sanitize(it.toString()) }
+                    folderPathResolver.resolveOrCreate(relative, startParentId = topicFolders.getValue(root), chatId = computerChatId)
+                } else null
+                planned.add(PlannedUpload(file = candidate, media = null, folderId = folderId, recordKey = null))
                 totalBytes += candidate.length()
             } else {
                 skipped++

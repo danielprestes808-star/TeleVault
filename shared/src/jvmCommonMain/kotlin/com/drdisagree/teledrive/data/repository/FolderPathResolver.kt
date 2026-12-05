@@ -50,18 +50,25 @@ class FolderPathResolver(
     }
 
     /** Forum topic backing a folder, so its uploads land in the right topic. */
-    suspend fun topicIdOf(folderId: String?): Int? =
-        folderId?.let { folderDao.byId(it)?.topicId }
+    suspend fun topicIdOf(folderId: String?): Int? = topicFolderOf(folderId)?.topicId
+
+    private suspend fun topicFolderOf(folderId: String?): FolderEntity? {
+        var id = folderId
+        repeat(MAX_DEPTH) {
+            val folder = id?.let { folderDao.byId(it) } ?: return null
+            if (folder.topicId != null) return folder
+            id = folder.parentId
+        }
+        return null
+    }
 
     /**
      * A topic Telegram no longer accepts is forgotten, so the folder keeps working through the
      * chat's general topic instead of failing every upload in it.
      */
     suspend fun clearTopic(folderId: String?): Boolean {
-        val id = folderId ?: return false
-        val folder = folderDao.byId(id) ?: return false
-        if (folder.topicId == null) return false
-        folderDao.setTopicId(id, null)
+        val folder = topicFolderOf(folderId) ?: return false
+        folderDao.setTopicId(folder.id, null)
         return true
     }
 

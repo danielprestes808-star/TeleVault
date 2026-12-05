@@ -18,6 +18,8 @@ import com.drdisagree.teledrive.resources.telegram_sources_title
 import com.drdisagree.teledrive.resources.telegram_sources_subtitle
 import com.drdisagree.teledrive.resources.explorer_drive_title
 import com.drdisagree.teledrive.resources.explorer_drive_subtitle
+import com.drdisagree.teledrive.resources.pc_backup_title
+import com.drdisagree.teledrive.resources.pc_backup_summary
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.settings_section_about_subtitle
 import com.drdisagree.teledrive.resources.settings_section_about_title
@@ -55,6 +57,11 @@ enum class SettingsSectionType(
     BACKUP(
         Res.string.settings_section_backup_title,
         Res.string.settings_section_backup_subtitle,
+        Icons.Filled.CloudUpload
+    ),
+    PC_BACKUP(
+        Res.string.pc_backup_title,
+        Res.string.pc_backup_summary,
         Icons.Filled.CloudUpload
     ),
     TELEGRAM_SOURCES(

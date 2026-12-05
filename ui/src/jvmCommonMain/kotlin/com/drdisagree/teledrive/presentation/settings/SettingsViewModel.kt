@@ -201,8 +201,10 @@ class SettingsViewModel(
         }
     }
 
-    private suspend fun scanForNewBackupWork() {
-        when (val result = backupRepository.startBackup(BackupTrigger.MANUAL)) {
+    private suspend fun scanForNewBackupWork(computerChatId: Long? = null) {
+        val backup = if (computerChatId == null) backupRepository.startBackup(BackupTrigger.MANUAL)
+            else backupRepository.startComputerBackup(computerChatId)
+        when (val result = backup) {
             is AppResult.Success -> _messages.tryEmit(
                 UiText.Resource(
                     if (result.value == null) Res.string.home_nothing_new_to_back_up
@@ -212,6 +214,10 @@ class SettingsViewModel(
 
             is AppResult.Failure -> _messages.tryEmit(result.error.toUiText())
         }
+    }
+
+    fun startComputerBackup(chatId: Long) {
+        viewModelScope.launch { scanForNewBackupWork(chatId) }
     }
 
     fun startBackupNow() {

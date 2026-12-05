@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.resources.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.drdisagree.teledrive.desktop.files.ExplorerMountController
+import com.drdisagree.teledrive.desktop.files.MountFailure
+import com.drdisagree.teledrive.presentation.platform.LocalUrlOpener
 import java.awt.Desktop
 import java.io.File
 import org.jetbrains.compose.resources.stringResource
@@ -27,6 +29,7 @@ import org.koin.compose.koinInject
 
 @Composable
 internal fun WindowsExplorerDrive(driveId: Long?) {
+    val urlOpener = LocalUrlOpener.current
     val controller = koinInject<ExplorerMountController>()
     val state by controller.state.collectAsStateWithLifecycle()
     var writable by remember(driveId) { mutableStateOf(false) }
@@ -71,6 +74,18 @@ internal fun WindowsExplorerDrive(driveId: Long?) {
             }
         }
         if (state.letter != null && !state.ready) Text(stringResource(Res.string.explorer_drive_wait))
-        if (state.failed || openFailed) Text(stringResource(Res.string.explorer_drive_failed))
+        val error = when (state.failure) {
+            MountFailure.RCLONE_MISSING -> Res.string.explorer_drive_missing_rclone
+            MountFailure.WINFSP_MISSING -> Res.string.explorer_drive_missing_winfsp
+            MountFailure.LETTER_IN_USE -> Res.string.explorer_drive_letter_used
+            MountFailure.START_FAILED -> Res.string.explorer_drive_failed
+            null -> if (openFailed) Res.string.explorer_drive_failed else null
+        }
+        if (error != null) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
+        if (state.failure == MountFailure.WINFSP_MISSING) {
+            TextButton(onClick = { urlOpener.open("https://winfsp.dev/rel/") }) {
+                Text(stringResource(Res.string.explorer_drive_get_winfsp))
+            }
+        }
     }
 }

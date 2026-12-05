@@ -209,7 +209,7 @@ fun TeleDriveApp(
                     release = release,
                     onDownload = {
                         viewModel.dismissUpdate()
-                        urlOpener.open(release.pageUrl)
+                        urlOpener.open(release.downloadUrl)
                     },
                     onDismiss = viewModel::dismissUpdate
                 )

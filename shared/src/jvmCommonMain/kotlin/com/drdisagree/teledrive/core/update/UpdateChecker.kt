@@ -8,12 +8,37 @@ import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** Platform installer shape used when picking an asset from a GitHub release. */
+enum class UpdateTarget {
+    ANDROID,
+    WINDOWS,
+    MACOS,
+    LINUX,
+    OTHER;
+
+    companion object {
+        fun detect(): UpdateTarget {
+            val vm = System.getProperty("java.vm.name").orEmpty().lowercase()
+            val vendor = System.getProperty("java.vendor").orEmpty().lowercase()
+            if ("dalvik" in vm || "android" in vendor) return ANDROID
+            val os = System.getProperty("os.name").orEmpty().lowercase()
+            return when {
+                "win" in os -> WINDOWS
+                "mac" in os || "darwin" in os -> MACOS
+                "nux" in os || "nix" in os -> LINUX
+                else -> OTHER
+            }
+        }
+    }
+}
+
 /**
  * An anonymous read of a public endpoint, so a check reveals no more than visiting the releases
  * page.
  */
 class UpdateChecker(
-    private val currentVersion: String
+    private val currentVersion: String,
+    private val target: UpdateTarget = UpdateTarget.detect()
 ) {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -24,20 +49,45 @@ class UpdateChecker(
             .getOrNull()
             ?: return@withContext null
 
+        parseRelease(payload)
+    }
+
+    internal fun parseRelease(payload: String): AppRelease? {
         val release = runCatching {
             json.decodeFromString(GitHubRelease.serializer(), payload)
-        }.getOrNull() ?: return@withContext null
+        }.getOrNull() ?: return null
 
-        if (release.draft || release.preRelease) return@withContext null
+        if (release.draft || release.preRelease) return null
         val latest = release.tag.removePrefix("v").trim()
-        if (!isNewer(latest, currentVersion)) return@withContext null
+        if (!isNewer(latest, currentVersion)) return null
 
-        AppRelease(
+        val asset = release.asset(target)
+        return AppRelease(
             version = latest,
             notes = release.body.orEmpty().trim(),
-            pageUrl = release.pageUrl
+            pageUrl = release.pageUrl,
+            downloadUrl = asset?.downloadUrl ?: release.pageUrl,
+            sha256 = asset?.digest?.takeIf { it.matches(Regex("sha256:[a-fA-F0-9]{64}")) }?.substringAfter(':')
         )
     }
+
+    private fun GitHubRelease.asset(target: UpdateTarget): GitHubAsset? = when (target) {
+        UpdateTarget.ANDROID -> apkAsset()
+        UpdateTarget.WINDOWS -> firstAssetWithExtension(".msi")
+        UpdateTarget.MACOS -> firstAssetWithExtension(".dmg")
+        UpdateTarget.LINUX, UpdateTarget.OTHER -> null
+    }
+
+    /** The universal build installs everywhere, so it wins over the per-ABI splits. */
+    private fun GitHubRelease.apkAsset(): GitHubAsset? {
+        val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        if (apks.isEmpty()) return null
+        return apks.firstOrNull { it.name.contains("universal", ignoreCase = true) }
+            ?: apks.first()
+    }
+
+    private fun GitHubRelease.firstAssetWithExtension(extension: String): GitHubAsset? =
+        assets.firstOrNull { it.name.endsWith(extension, ignoreCase = true) }
 
     private fun fetchLatest(): String {
         val connection = (URL(RELEASES_URL).openConnection() as HttpURLConnection).apply {

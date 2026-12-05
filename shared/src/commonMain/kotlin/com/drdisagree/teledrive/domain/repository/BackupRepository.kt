@@ -17,6 +17,9 @@ interface BackupRepository {
     /** Returns the session id, or null when there is nothing to back up. */
     suspend fun startBackup(trigger: BackupTrigger): AppResult<String?>
 
+    suspend fun startComputerBackup(chatId: Long): AppResult<String?> =
+        AppResult.Failure(com.drdisagree.teledrive.core.common.AppError.UnsupportedOperation("PC backup unavailable"))
+
     suspend fun pauseBackup(sessionId: String)
 
     suspend fun resumeBackup(sessionId: String)

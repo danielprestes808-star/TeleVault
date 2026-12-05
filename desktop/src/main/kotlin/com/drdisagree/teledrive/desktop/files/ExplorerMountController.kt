@@ -32,7 +32,7 @@ internal class ExplorerMountController(
     private val trash: TrashRepository,
     private val storage: AppStoragePaths
 ) : AutoCloseable {
-    data class State(val letter: Char? = null, val ready: Boolean = false, val failed: Boolean = false)
+    data class State(val letter: Char? = null, val ready: Boolean = false, val failure: MountFailure? = null)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutableState = MutableStateFlow(State())
@@ -58,8 +58,8 @@ internal class ExplorerMountController(
                 mount = candidate
                 try {
                     candidate.start(letter)
-                } catch (_: Exception) {
-                    finish(candidate, failed = true)
+                } catch (error: Exception) {
+                    finish(candidate, (error as? MountException)?.failure ?: MountFailure.START_FAILED)
                     return@launch
                 }
             }
@@ -69,7 +69,7 @@ internal class ExplorerMountController(
                 delay(100)
             }
             if (!running.isAlive || !root.isDirectory) {
-                finish(candidate, failed = true)
+                finish(candidate, MountFailure.START_FAILED)
                 return@launch
             }
             synchronized(this@ExplorerMountController) {
@@ -79,26 +79,26 @@ internal class ExplorerMountController(
                 if (telegram.authState.value != TelegramAuthState.Ready ||
                     settings.preferences.first().storageChatId != driveId
                 ) {
-                    finish(candidate, failed = false)
+                    finish(candidate, null)
                     return@launch
                 }
                 delay(500)
             }
-            finish(candidate, failed = true)
+            finish(candidate, MountFailure.START_FAILED)
         }
     }
 
     @Synchronized
     private fun failPending(letter: Char) {
-        if (mount == null && mutableState.value == State(letter)) mutableState.value = State(failed = true)
+        if (mount == null && mutableState.value == State(letter)) mutableState.value = State(failure = MountFailure.START_FAILED)
     }
 
     @Synchronized
-    private fun finish(candidate: ExplorerMount, failed: Boolean) {
+    private fun finish(candidate: ExplorerMount, failure: MountFailure?) {
         if (mount !== candidate) return
         mount = null
         candidate.close()
-        mutableState.value = State(failed = failed)
+        mutableState.value = State(failure = failure)
     }
 
     @Synchronized

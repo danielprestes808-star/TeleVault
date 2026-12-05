@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import com.drdisagree.teledrive.core.update.AppRelease
 import com.drdisagree.teledrive.core.update.UpdateChecker
+import com.drdisagree.teledrive.core.update.UpdateTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.drdisagree.teledrive.core.common.AppResult
@@ -86,6 +87,12 @@ class AppViewModel(
             if (started is AppResult.Failure) _sessionBroken.value = true
         }
         checkForUpdate()
+        if (UpdateTarget.detect() == UpdateTarget.WINDOWS) viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(WINDOWS_UPDATE_INTERVAL_MS)
+                checkForUpdate()
+            }
+        }
         combine(
             telegramAuthRepository.authState.map { it == TelegramAuthState.Ready },
             uiState.map { it.onboardingComplete }
@@ -132,6 +139,7 @@ class AppViewModel(
     }
 
     fun onAppStarted() {
+        checkForUpdate()
         viewModelScope.launch { appLockManager.onAppStarted() }
         if (driveReady) {
             viewModelScope.launch { syncRepository.catchUpWithRemote() }
@@ -150,15 +158,18 @@ class AppViewModel(
     }
 
     /**
-     * Runs at most once a day whatever the notification setting says;
+     * Runs periodically while automatic update checks are enabled;
      * [force] is for the notification tap, which asks for the answer now.
      */
     fun checkForUpdate(force: Boolean = false) {
         viewModelScope.launch {
             val prefs = settingsRepository.preferences.first()
-            if (!prefs.onboardingComplete) return@launch
+            if (!prefs.onboardingComplete || (!force && !prefs.updateCheckEnabled)) return@launch
             val elapsed = System.currentTimeMillis() - prefs.lastUpdateCheckAt
-            if (!force && elapsed < UPDATE_CHECK_INTERVAL_MS) return@launch
+            val interval = if (UpdateTarget.detect() == UpdateTarget.WINDOWS) {
+                WINDOWS_UPDATE_INTERVAL_MS
+            } else UPDATE_CHECK_INTERVAL_MS
+            if (!force && elapsed < interval) return@launch
 
             settingsRepository.update { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
             val release = updateChecker.newerRelease()
@@ -194,6 +205,7 @@ class AppViewModel(
     fun unlock() = appLockManager.unlock()
 
     private companion object {
+        const val WINDOWS_UPDATE_INTERVAL_MS = 60L * 60 * 1000
         const val UPDATE_CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
     }
 }
