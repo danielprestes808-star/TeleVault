@@ -23,7 +23,7 @@ fun TeleDriveTheme(
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
+        motionScheme = MotionScheme.standard(),
         typography = TeleDriveTypography,
         shapes = TeleDriveShapes,
         content = content

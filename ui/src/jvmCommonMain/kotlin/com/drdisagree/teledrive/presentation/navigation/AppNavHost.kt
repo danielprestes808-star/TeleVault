@@ -99,9 +99,13 @@ fun AppNavHost(
                 )
             }
         }
+        composable<Route.TelegramLibrary> {
+            UnderBottomBar { com.drdisagree.teledrive.presentation.files.TelegramLibrary() }
+        }
         composable<Route.Storage> {
             UnderBottomBar {
                 com.drdisagree.teledrive.presentation.files.StorageBrowser(
+                    onTelegram = { navController.navigateOnce(Route.TelegramLibrary) },
                     onGallery = { navController.navigateOnce(Route.Gallery) },
                     onOpen = { folder -> navController.navigateOnce(Route.Files(folder)) }
                 )
@@ -216,6 +220,7 @@ fun AppNavHost(
         composable<Route.Settings> {
             UnderBottomBar {
                 SettingsScreen(
+                    onLibrary = { navController.navigateOnce(Route.TelegramLibrary) },
                     onBack = null,
                     onOpenSection = { section ->
                         navController.navigateOnce(Route.SettingsSection(section.name))

@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.presentation.transfers
 
+import com.drdisagree.teledrive.core.logging.ActivityHistory
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,6 +35,7 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -67,6 +69,15 @@ import com.drdisagree.teledrive.presentation.components.liftedTopAppBarColors
 import com.drdisagree.teledrive.presentation.components.rememberKeyboardCollection
 import com.drdisagree.teledrive.presentation.components.rememberToolbarLift
 import com.drdisagree.teledrive.resources.Res
+import com.drdisagree.teledrive.resources.event_scanned
+import com.drdisagree.teledrive.resources.event_library_change
+import com.drdisagree.teledrive.resources.event_session_closed
+import com.drdisagree.teledrive.resources.event_drive_error
+import com.drdisagree.teledrive.resources.event_unmounted
+import com.drdisagree.teledrive.resources.event_mounted
+import com.drdisagree.teledrive.resources.events_empty
+import com.drdisagree.teledrive.resources.session_events
+import com.drdisagree.teledrive.resources.activity_title
 import com.drdisagree.teledrive.resources.common_actions
 import com.drdisagree.teledrive.resources.common_back
 import com.drdisagree.teledrive.resources.common_cancel
@@ -112,6 +123,8 @@ fun TransfersScreen(
     viewModel: TransfersViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val events by ActivityHistory.events.collectAsStateWithLifecycle()
+    var history by remember { mutableStateOf(false) }
     var confirmClearFinished by remember { mutableStateOf(false) }
     var confirmCancelAll by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
@@ -150,7 +163,7 @@ fun TransfersScreen(
         topBar = {
             TopAppBar(
                 colors = liftedTopAppBarColors(lifted),
-                title = { Text(stringResource(Res.string.transfers)) },
+                title = { Text(stringResource(Res.string.activity_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -160,6 +173,9 @@ fun TransfersScreen(
                     }
                 },
                 actions = {
+                    TextButton(onClick = { history = !history }) {
+                        Text(stringResource(if (history) Res.string.transfers else Res.string.session_events))
+                    }
                     if (state.active.isNotEmpty()) {
                         IconButton(onClick = viewModel::pauseAll) {
                             Icon(
@@ -216,6 +232,26 @@ fun TransfersScreen(
             )
         }
     ) { padding ->
+        if (history) {
+            LazyColumn(modifier = Modifier.padding(padding)) {
+                if (events.isEmpty()) item { Text(stringResource(Res.string.events_empty), Modifier.padding(16.dp)) }
+                items(events.size) { index ->
+                    val event = events[index]
+                    val label = when (event.kind) {
+                        ActivityHistory.Kind.MOUNT -> Res.string.event_mounted
+                        ActivityHistory.Kind.UNMOUNT -> Res.string.event_unmounted
+                        ActivityHistory.Kind.DRIVE_FAILURE -> Res.string.event_drive_error
+                        ActivityHistory.Kind.SESSION_CLOSED -> Res.string.event_session_closed
+                        ActivityHistory.Kind.LIBRARY_CHANGE -> Res.string.event_library_change
+                        ActivityHistory.Kind.SYNC -> Res.string.event_scanned
+                    }
+                    val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
+                        java.text.DateFormat.SHORT).format(java.util.Date(event.time))
+                    Text(time + "  " + stringResource(label, event.checked, event.copied), Modifier.padding(16.dp))
+                }
+            }
+            return@Scaffold
+        }
         val isEmpty = state.active.isEmpty() && state.paused.isEmpty() &&
                 state.failed.isEmpty() && state.completed.isEmpty()
         if (isEmpty && !state.loading) {

@@ -1,5 +1,11 @@
 package com.drdisagree.teledrive.presentation.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.koinInject
+import com.drdisagree.teledrive.domain.repository.ChannelRepository
+import com.drdisagree.teledrive.data.repository.AccountSyncRegistry
+import com.drdisagree.teledrive.domain.model.DriveOrigin
+import com.drdisagree.teledrive.resources.*
 import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,6 +55,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SettingsScreen(
     onBack: (() -> Unit)?,
+    onLibrary: () -> Unit,
     onOpenSection: (SettingsSectionType) -> Unit
 ) {
     val scrollState = rememberScrollState()
@@ -81,6 +88,12 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             val capabilities = LocalPlatformCapabilities.current
             val platform = LocalPlatformScreens.current
+            val registry = koinInject<AccountSyncRegistry>()
+            val account by registry.state.collectAsStateWithLifecycle()
+            val channelRepo = koinInject<ChannelRepository>()
+            val drives by remember(channelRepo) { channelRepo.observeChannels() }.collectAsStateWithLifecycle(emptyList())
+            val role = if (platform.supportsComputerBackup) DriveOrigin.COMPUTER else DriveOrigin.MOBILE
+            val destination = drives.find { it.chatId == account.destinations[role] }
             val hiddenSections = buildSet {
                 if (!platform.supportsExplorerDrive) add(SettingsSectionType.EXPLORER_DRIVE)
                 if (!platform.supportsComputerBackup) add(SettingsSectionType.PC_BACKUP)
@@ -92,9 +105,19 @@ fun SettingsScreen(
                 SettingsSectionType.TELEGRAM_SOURCES, SettingsSectionType.EXPLORER_DRIVE, SettingsSectionType.CONNECT_DESKTOP)
             SettingsGroup {
                 connections.filterNot { it in hiddenSections }.forEach { section ->
-                    add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
+                    add {
+                        val summary = when {
+                            section in listOf(SettingsSectionType.PC_BACKUP, SettingsSectionType.BACKUP) && destination != null ->
+                                stringResource(Res.string.backup_route, destination.displayName)
+                            section == SettingsSectionType.TELEGRAM_SOURCES ->
+                                stringResource(Res.string.copy_sources_count, account.sources.size)
+                            else -> stringResource(section.subtitleRes)
+                        }
+                        SectionRow(section = section, summary = summary, onClick = { onOpenSection(section) })
+                    }
                 }
             }
+            TextButton(onClick = onLibrary) { Text(stringResource(Res.string.library_links_count, account.references.size)) }
             TextButton(onClick = { more = !more }) { Text(stringResource(Res.string.more_options_label)) }
             if (more) SettingsGroup {
                 SettingsSectionType.entries.filterNot { it in hiddenSections || it in connections }.forEach { section ->
@@ -111,7 +134,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
+private fun SectionRow(section: SettingsSectionType, summary: String = stringResource(section.subtitleRes), onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -139,7 +162,7 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
             Text(
-                text = stringResource(section.subtitleRes),
+                text = summary,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

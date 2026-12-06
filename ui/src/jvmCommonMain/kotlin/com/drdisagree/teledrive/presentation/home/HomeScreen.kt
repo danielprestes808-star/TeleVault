@@ -110,6 +110,9 @@ import com.drdisagree.teledrive.presentation.components.rememberKeyboardCollecti
 import com.drdisagree.teledrive.presentation.navigation.LocalBottomBarInset
 import com.drdisagree.teledrive.presentation.platform.LocalPermissionRequester
 import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
+import com.drdisagree.teledrive.resources.explorer_drive_title
+import com.drdisagree.teledrive.resources.pc_backup_title
+import com.drdisagree.teledrive.resources.more_options_label
 import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
 import com.drdisagree.teledrive.presentation.settings.SettingsSectionType
 import com.drdisagree.teledrive.resources.common_storage_channels
@@ -327,6 +330,8 @@ fun HomeScreen(
             )
             return@Scaffold
         }
+        val platform = LocalPlatformScreens.current
+        var details by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = padding.add(
@@ -336,27 +341,16 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item(key = "account-storage") {
-                AccountStorageDashboard(
-                    state = state,
-                    drives = accountDrives,
-                    selected = accountState.destinations,
-                    previewFor = viewModel::backupPreview,
-                    busy = findingDrives,
-                    onRefresh = { viewModel.refreshAccountDrives() },
-                    onOpenDrive = { viewModel.openAccountDrive(it, onOpenActiveFiles) },
-                    onOpenMedia = { id, title -> viewModel.openAccountDrive(id) { onOpenBackupMedia(title) } },
-                    onTransfers = onOpenTransfers
-                )
-            }
-            item(key = "drive-actions") {
-                DriveActions(
-                    onOpenChannels = onOpenChannels,
-                    onOpenDriveTool = onOpenDriveTool
-                )
-            }
-            item(key = "search") {
-                DriveSearchBar(onClick = onOpenSearch)
+            if (platform.supportsExplorerDrive) item(key = "windows-unit") {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(stringResource(Res.string.explorer_drive_title), style = MaterialTheme.typography.headlineSmall)
+                        val pc = accountState.destinations[com.drdisagree.teledrive.domain.model.DriveOrigin.COMPUTER]
+                        if (pc == null) TextButton(onClick = { onOpenDriveTool(SettingsSectionType.PC_BACKUP) }) {
+                            Text(stringResource(Res.string.pc_backup_title))
+                        } else platform.ExplorerDrive(pc)
+                    }
+                }
             }
             if (state.missingPermissions.isNotEmpty()) {
                 item(key = "permissions") {
@@ -395,7 +389,30 @@ fun HomeScreen(
                     }
                 }
             }
-            if (state.favoriteFolders.isNotEmpty()) {
+            item(key = "account-storage") {
+                AccountStorageDashboard(
+                    state = state,
+                    drives = accountDrives,
+                    selected = accountState.destinations,
+                    previewFor = viewModel::backupPreview,
+                    busy = findingDrives,
+                    onRefresh = { viewModel.refreshAccountDrives() },
+                    onOpenDrive = { viewModel.openAccountDrive(it, onOpenActiveFiles) },
+                    onOpenMedia = { id, title -> viewModel.openAccountDrive(id) { onOpenBackupMedia(title) } },
+                    onTransfers = onOpenTransfers
+                )
+            }
+            item(key = "more") { TextButton(onClick = { details = !details }) { Text(stringResource(Res.string.more_options_label)) } }
+            if (details) item(key = "drive-actions") {
+                DriveActions(
+                    onOpenChannels = onOpenChannels,
+                    onOpenDriveTool = onOpenDriveTool
+                )
+            }
+            if (details) item(key = "search") {
+                DriveSearchBar(onClick = onOpenSearch)
+            }
+            if (details && state.favoriteFolders.isNotEmpty()) {
                 item(key = "favorites") {
                     Column(Modifier.animateItem()) {
                         SectionHeader(stringResource(Res.string.home_section_favorites))
@@ -428,7 +445,7 @@ fun HomeScreen(
                     }
                 }
             }
-            if (state.showRecentSection && state.recentFiles.isNotEmpty()) {
+            if (details && state.showRecentSection && state.recentFiles.isNotEmpty()) {
                 item(key = "recent") {
                     Column(Modifier.animateItem()) {
                         SectionHeader(stringResource(Res.string.home_section_recent))
@@ -483,7 +500,7 @@ fun HomeScreen(
                     }
                 }
             }
-            if (state.storage.isNotEmpty()) {
+            if (details && state.storage.isNotEmpty()) {
                 item(key = "storage") {
                     Column(Modifier.animateItem()) {
                         SectionHeader(stringResource(Res.string.home_section_storage))
@@ -492,7 +509,7 @@ fun HomeScreen(
                     }
                 }
             }
-            item(key = "collections") {
+            if (details) item(key = "collections") {
                 Column(Modifier.animateItem()) {
                     CollectionLinks(
                         showArchived = state.showArchivedSection,

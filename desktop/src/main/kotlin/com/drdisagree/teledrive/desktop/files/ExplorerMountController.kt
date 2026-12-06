@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.desktop.files
 
+import com.drdisagree.teledrive.core.logging.ActivityHistory
 import com.drdisagree.teledrive.core.crypto.StreamCrypto
 import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
 import com.drdisagree.teledrive.core.files.AppStoragePaths
@@ -35,7 +36,7 @@ internal class ExplorerMountController(
     private val trash: TrashRepository,
     private val storage: AppStoragePaths
 ) : AutoCloseable {
-    data class State(val letter: Char? = null, val ready: Boolean = false, val driveId: Long? = null, val writable: Boolean = false, val failure: MountFailure? = null)
+    data class State(val letter: Char? = null, val ready: Boolean = false, val driveId: Long? = null, val writable: Boolean = false, val failure: MountFailure? = null, val native: Boolean = false)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutableState = MutableStateFlow(State())
@@ -76,7 +77,10 @@ internal class ExplorerMountController(
                 return@launch
             }
             synchronized(this@ExplorerMountController) {
-                if (mount === candidate) mutableState.value = State(letter, ready = true, driveId = driveId, writable = writable)
+                if (mount === candidate) {
+                    mutableState.value = State(letter, ready = true, driveId = driveId, writable = writable, native = running.native)
+                    ActivityHistory.add(ActivityHistory.Kind.MOUNT)
+                }
             }
             while (running.isAlive) {
                 if (telegram.authState.value != TelegramAuthState.Ready
@@ -100,15 +104,23 @@ internal class ExplorerMountController(
         if (mount !== candidate) return
         mount = null
         candidate.close()
+        ActivityHistory.add(if (failure == null) ActivityHistory.Kind.SESSION_CLOSED else ActivityHistory.Kind.DRIVE_FAILURE)
         mutableState.value = State(failure = failure)
     }
 
     @Synchronized
     fun unmount() {
+        if (mutableState.value.ready) ActivityHistory.add(ActivityHistory.Kind.UNMOUNT)
         mount?.close()
         mount = null
         mutableState.value = State()
     }
+
+    @Synchronized
+    fun clearPreviews() { mount?.clearPreviews() }
+
+    @Synchronized
+    fun previewBytes(): Long = mount?.previewBytes() ?: 0L
 
     override fun close() {
         scope.cancel()

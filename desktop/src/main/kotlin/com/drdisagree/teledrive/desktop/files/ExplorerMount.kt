@@ -66,26 +66,56 @@ internal class ExplorerMount(
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 16)
     private var process: Process? = null
     private val mutations = Mutex()
+    // Only remote, unencrypted objects have reusable Explorer previews.
+    private val previews = object : LinkedHashMap<String, ByteArray>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?): Boolean = size > 256
+    }
+    fun clearPreviews() = synchronized(previews) { previews.clear() }
+    fun previewBytes() = synchronized(previews) { previews.values.sumOf { it.size.toLong() } }
 
-    fun start(letter: Char): Process {
+
+    internal class Running(private val alive: () -> Boolean, val native: Boolean) {
+        val isAlive get() = alive()
+    }
+
+    private var nativeLetter: Char? = null
+
+    fun start(letter: Char): Running {
         require(letter in 'D'..'Z')
         if (Files.exists(Path.of("$letter:\\"))) throw MountException(MountFailure.LETTER_IN_USE)
-        val executable = findRclone() ?: throw MountException(MountFailure.RCLONE_MISSING)
+        val executable = findRclone()
         val winFspInstalled = sequenceOf("ProgramFiles(x86)", "ProgramFiles")
             .mapNotNull(System::getenv)
             .any { Files.isRegularFile(Path.of(it, "WinFsp", "bin", "winfsp-x64.dll")) }
-        if (!winFspInstalled) throw MountException(MountFailure.WINFSP_MISSING)
         val url = startServer()
+        if (!winFspInstalled) {
+            val result = netUse("$letter:", url.toString(), "/persistent:no")
+            if (result != 0) throw MountException(MountFailure.WINFSP_MISSING)
+            nativeLetter = letter
+            return Running({ nativeLetter == letter && java.io.File("$letter:\\").isDirectory }, native = true)
+        }
+        if (executable == null) throw MountException(MountFailure.RCLONE_MISSING)
         val command = mutableListOf(
             executable.toString(), "mount", ":webdav:", "$letter:", "--webdav-vendor", "other",
             "--vfs-cache-mode", "off", "--dir-cache-time", "10s", "--volname", "TeleVault"
         )
         if (!writable) command.add("--read-only")
-        return ProcessBuilder(command).apply {
+        val mounted = ProcessBuilder(command).apply {
             environment()["RCLONE_WEBDAV_URL"] = url.toString()
             redirectErrorStream(true)
             redirectOutput(ProcessBuilder.Redirect.DISCARD)
         }.start().also { process = it }
+        return Running({ mounted.isAlive }, native = false)
+    }
+
+    private fun netUse(vararg args: String): Int {
+        val net = Path.of(System.getenv("SystemRoot"), "System32", "net.exe")
+        val command = ProcessBuilder(listOf(net.toString(), "use") + args)
+            .redirectError(ProcessBuilder.Redirect.DISCARD).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+        command.outputStream.close()
+        if (command.waitFor(12, java.util.concurrent.TimeUnit.SECONDS)) return command.exitValue()
+        command.destroyForcibly()
+        return -1
     }
 
     private fun findRclone(): Path? {
@@ -301,6 +331,15 @@ internal class ExplorerMount(
             exchange.sendResponseHeaders(code, -1)
             return
         }
+        val previewKey = file.remoteUniqueId?.takeIf { it.isNotBlank() && !file.isEncrypted && file.hasRemoteCopy }
+        if (previewKey != null && start < 64 * 1024 && end < 64 * 1024) {
+            val cached = synchronized(previews) { previews[previewKey] }
+            if (cached != null && end < cached.size) {
+                exchange.sendResponseHeaders(code, count)
+                exchange.responseBody.write(cached, start.toInt(), count.toInt())
+                return
+            }
+        }
         source(file).use { source ->
             check(source.size() == size)
             exchange.sendResponseHeaders(code, count)
@@ -308,6 +347,12 @@ internal class ExplorerMount(
             while (offset <= end) {
                 val bytes = source.read(offset, minOf(256 * 1024L, end - offset + 1).toInt())
                 check(bytes.isNotEmpty())
+                if (offset == 0L && previewKey != null) {
+                    val length = minOf(bytes.size, 64 * 1024)
+                    synchronized(previews) {
+                        if ((previews[previewKey]?.size ?: 0) < length) previews[previewKey] = bytes.copyOf(length)
+                    }
+                }
                 exchange.responseBody.write(bytes)
                 offset += bytes.size
             }
@@ -339,6 +384,17 @@ internal class ExplorerMount(
     }
 
     override fun close() {
+        nativeLetter?.let {
+            // Only remove our mapping. The letter may have been reassigned externally.
+            val net = Path.of(System.getenv("SystemRoot"), "System32", "net.exe")
+            val query = ProcessBuilder(net.toString(), "use", "$it:").redirectErrorStream(true).start()
+            if (query.waitFor(2, java.util.concurrent.TimeUnit.SECONDS) &&
+                query.inputStream.bufferedReader().use { output -> output.readText() }.contains(prefix.trim('/'))) {
+                netUse("$it:", "/delete", "/yes")
+            } else query.destroy()
+            nativeLetter = null
+        }
+        clearPreviews()
         process?.destroy()
         server.stop(0)
         executor.shutdownNow()

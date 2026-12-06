@@ -19,7 +19,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-internal fun StorageBrowser(onGallery: () -> Unit, onOpen: (String?) -> Unit, viewModel: HomeViewModel = koinViewModel()) {
+internal fun StorageBrowser(onTelegram: () -> Unit, onGallery: () -> Unit, onOpen: (String?) -> Unit, viewModel: HomeViewModel = koinViewModel()) {
     val drives by viewModel.accountDrives.collectAsStateWithLifecycle()
     val account by viewModel.accountState.collectAsStateWithLifecycle()
     val busy by viewModel.findingDrives.collectAsStateWithLifecycle()
@@ -55,6 +55,7 @@ internal fun StorageBrowser(onGallery: () -> Unit, onOpen: (String?) -> Unit, vi
                         }
                     }
                 }
+                TextButton(onClick = onTelegram) { Text(stringResource(Res.string.telegram_library)) }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             if (!busy && groups.isEmpty()) item { Text(stringResource(Res.string.account_storage_no_device_drives)) }

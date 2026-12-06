@@ -108,7 +108,7 @@ internal fun AccountStorageDashboard(
                     val role = destinations.entries.firstOrNull { it.value == drive.chatId }?.key
                     (role ?: drive.origin) == origin
                 }.sortedWith(compareByDescending<DriveChannel> { it.chatId == chosen }.thenBy { it.displayName.lowercase() })
-                if (matches.isNotEmpty() || origin != DriveOrigin.UNCLASSIFIED) {
+                if (matches.isNotEmpty()) {
                     val (label, icon) = when (origin) {
                         DriveOrigin.MOBILE -> Res.string.account_storage_mobile to Icons.Filled.PhoneAndroid
                         DriveOrigin.COMPUTER -> Res.string.account_storage_pc to Icons.Filled.Computer

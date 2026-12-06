@@ -23,6 +23,9 @@ sealed interface Route {
     data object Gallery : Route
 
     @Serializable
+    data object TelegramLibrary : Route
+
+    @Serializable
     data object Albums : Route
 
     @Serializable

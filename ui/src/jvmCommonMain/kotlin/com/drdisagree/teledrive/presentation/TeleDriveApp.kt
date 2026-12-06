@@ -507,7 +507,7 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
     if (this == null) return false
     if (hasRoute(destination.route::class)) return true
     return when (destination) {
-        TopLevelDestination.FILES -> hasRoute(Route.Files::class) || hasRoute(Route.Gallery::class) || hasRoute(Route.GalleryAlbum::class)
+        TopLevelDestination.FILES -> hasRoute(Route.TelegramLibrary::class) || hasRoute(Route.Files::class) || hasRoute(Route.Gallery::class) || hasRoute(Route.GalleryAlbum::class)
         TopLevelDestination.SETTINGS -> rail && (
                 hasRoute(Route.SettingsSection::class) ||
                         hasRoute(Route.Channels::class) ||

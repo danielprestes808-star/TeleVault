@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.data.repository
 
+import com.drdisagree.teledrive.core.logging.ActivityHistory
 import com.drdisagree.teledrive.core.telegram.TelegramAccountRecord
 import com.drdisagree.teledrive.core.telegram.TelegramClient
 import com.drdisagree.teledrive.core.telegram.TelegramMediaSource
@@ -27,7 +28,8 @@ data class AccountSyncSource(
 data class AccountSyncState(
     val sources: Map<Long, AccountSyncSource> = emptyMap(),
     val destinations: Map<DriveOrigin, Long> = emptyMap(),
-    val roots: Map<Pair<Long, DriveOrigin>, Set<String>> = emptyMap()
+    val roots: Map<Pair<Long, DriveOrigin>, Set<String>> = emptyMap(),
+    val references: Set<Long> = emptySet()
 )
 
 /** Saved Messages is the account-wide source of truth. Each source has one owning installation. */
@@ -97,10 +99,13 @@ class AccountSyncRegistry(
             val source = account.sources[conversation.chatId] ?: continue
             if (source.driveId != driveId || source.deviceId != deviceId) continue
             val previous = source.cursor ?: 0L
+            var checked = 0
+            var copied = 0
             var newest = previous
             var cursor = 0L
             do {
                 val page = telegram.fetchDocuments(source.sourceId, cursor, 50)
+                checked += page.documents.size
                 onPage(conversation.title, page.documents.size)
                 val newItems = page.documents.filter { it.messageId > previous }
                 val remoteIds = newItems.map { it.uniqueFileId }.filter(String::isNotBlank).distinct()
@@ -109,13 +114,16 @@ class AccountSyncRegistry(
                         .filter { it.chatId == driveId && it.messageId != null && it.trashedAt == null }
                         .mapTo(mutableSetOf()) { it.remoteUniqueId }
                 val missing = newItems.filter { it.uniqueFileId.isBlank() || alreadyStored.add(it.uniqueFileId) }
-                onCopied(files.importTelegramMedia(driveId, conversation.title, missing))
+                val added = files.importTelegramMedia(driveId, conversation.title, missing)
+                copied += added
+                onCopied(added)
                 newest = maxOf(newest, newItems.maxOfOrNull { it.messageId } ?: 0L)
                 val next = page.nextFromMessageId
                 if (next <= previous || next == cursor) break
                 cursor = next
             } while (true)
             if (source.cursor == null || newest > previous) checkpoint(source, newest)
+            ActivityHistory.add(ActivityHistory.Kind.SYNC, checked, copied)
         }
     }
 
@@ -137,6 +145,16 @@ class AccountSyncRegistry(
         check(destinations.none { (role, selected) -> role != origin && selected == chatId })
         val record = telegram.appendAccountRecord("$MARKER\ndestination ${origin.name} $chatId")
         read(listOf(record))
+    }
+
+    suspend fun showInLibrary(chatId: Long, visible: Boolean) = lock.withLock {
+        require(chatId != 0L)
+        if ((chatId in read().references) != visible) {
+            val record = telegram.appendAccountRecord("$MARKER\nview $chatId ${if (visible) 1 else 0}")
+            read(listOf(record))
+            ActivityHistory.add(ActivityHistory.Kind.LIBRARY_CHANGE)
+        }
+        Unit
     }
 
     suspend fun registerRoots(chatId: Long, origin: DriveOrigin, ids: Set<String>) = lock.withLock {
@@ -171,6 +189,7 @@ class AccountSyncRegistry(
             "$MARKER\nsource ${source.sourceId} ${source.driveId} ${source.deviceId} ${source.cursor ?: -1}"
 
         internal fun reduce(records: List<TelegramAccountRecord>): AccountSyncState {
+            val references = mutableSetOf<Long>()
             val roots = mutableMapOf<Pair<Long, DriveOrigin>, MutableSet<String>>()
             val sources = mutableMapOf<Long, AccountSyncSource>()
             val destinations = mutableMapOf<DriveOrigin, Long>()
@@ -178,6 +197,11 @@ class AccountSyncRegistry(
                 if (!record.text.startsWith("$MARKER\n")) continue
                 val parts = record.text.substringAfter('\n').split(' ')
                 when (parts.firstOrNull()) {
+                    "view" -> {
+                        if (parts.size != 3) continue
+                        val chat = parts[1].toLongOrNull()?.takeIf { it != 0L } ?: continue
+                        when (parts[2]) { "1" -> references.add(chat); "0" -> references.remove(chat) }
+                    }
                     "source", "progress" -> {
                         if (parts.size != 5) continue
                         val id = parts[1].toLongOrNull() ?: continue
@@ -213,7 +237,7 @@ class AccountSyncRegistry(
                     }
                 }
             }
-            return AccountSyncState(sources.toMap(), destinations.toMap(), roots)
+            return AccountSyncState(sources.toMap(), destinations.toMap(), roots, references.toSet())
         }
 
         private fun legacySources(prefs: UserPreferences): List<AccountSyncSource> {

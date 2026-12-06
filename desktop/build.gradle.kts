@@ -165,6 +165,23 @@ if (System.getProperty("os.name").lowercase().contains("win")) {
             }
         }
     }
+    val winFspMsi = layout.buildDirectory.file("appResources/windows-x64/winfsp/winfsp.msi")
+    val prepareWinFsp = tasks.register("prepareWinFsp") {
+        outputs.file(winFspMsi)
+        doLast {
+            val target = winFspMsi.get().asFile
+            target.parentFile.mkdirs()
+            val temporary = File(target.parentFile, "winfsp.msi.part")
+            try {
+                val connection = URI("https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi")
+                    .toURL().openConnection().apply { connectTimeout = 30_000; readTimeout = 120_000 }
+                connection.getInputStream().use { input -> temporary.outputStream().use { input.copyTo(it) } }
+                val digest = MessageDigest.getInstance("SHA-256").digest(temporary.readBytes()).joinToString("") { "%02x".format(it) }
+                check(digest == "36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19")
+                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } finally { temporary.delete() }
+        }
+    }
     val prepareRclone = tasks.register<Copy>("prepareRclone") {
         dependsOn(downloadRclone)
         from(zipTree(rcloneZip)) {
@@ -185,7 +202,7 @@ if (System.getProperty("os.name").lowercase().contains("win")) {
             "createDistributable",
             "packageDistributionForCurrentOS"
         ) || it.name.startsWith("prepareAppResources")
-    }.configureEach { dependsOn(prepareVlcNatives, prepareRclone) }
+    }.configureEach { dependsOn(prepareVlcNatives, prepareRclone, prepareWinFsp) }
 }
 
 if (System.getProperty("os.name").lowercase().contains("mac")) {

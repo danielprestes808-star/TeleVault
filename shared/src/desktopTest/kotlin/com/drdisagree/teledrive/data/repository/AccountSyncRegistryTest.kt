@@ -11,6 +11,14 @@ import org.junit.Test
 
 class AccountSyncRegistryTest {
     @Test
+    fun `library references use last selection without assigning backup ownership`() {
+        val state = AccountSyncRegistry.reduce(listOf(record(4, "view -22 1"), record(3, "view -10 0"),
+            record(1, "view -10 1"), record(2, "view -22 0"), record(5, "view -22 invalid")))
+        assertEquals(setOf(-22L), state.references)
+        assertEquals(emptyMap<Long, AccountSyncSource>(), state.sources)
+    }
+
+    @Test
     fun `one conversation has one owner regardless of download order`() {
         val pc = "11111111-1111-1111-1111-111111111111"
         val phone = "22222222-2222-2222-2222-222222222222"

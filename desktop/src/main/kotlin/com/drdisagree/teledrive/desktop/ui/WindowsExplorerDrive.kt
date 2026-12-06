@@ -136,8 +136,25 @@ internal fun WindowsExplorerDrive(driveId: Long?) {
             null -> if (openFailed) Res.string.explorer_drive_failed else null
         }
         if (error != null) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
-        if (state.failure == MountFailure.WINFSP_MISSING) {
-            TextButton(onClick = { urlOpener.open("https://winfsp.dev/rel/") }) {
+        if (state.ready) {
+            var showCache by remember { mutableStateOf(false) }
+            TextButton(onClick = { showCache = !showCache }) { Text(stringResource(Res.string.preview_cache_label)) }
+            if (showCache) {
+                var bytes by remember { mutableStateOf(controller.previewBytes()) }
+                Text(stringResource(Res.string.preview_cache_used, bytes / 1024))
+                TextButton(onClick = { controller.clearPreviews(); bytes = controller.previewBytes() }) {
+                    Text(stringResource(Res.string.clear_preview_cache))
+                }
+            }
+        }
+        if (state.native) Text(stringResource(Res.string.native_mode_hint))
+        if (state.native || state.failure == MountFailure.WINFSP_MISSING) {
+            TextButton(onClick = {
+                val installer = System.getProperty("compose.application.resources.dir")?.let { File(it, "winfsp/winfsp.msi") }
+                if (installer?.isFile == true) runCatching { Desktop.getDesktop().open(installer) }
+                    .onFailure { urlOpener.open("https://winfsp.dev/rel/") }
+                else urlOpener.open("https://winfsp.dev/rel/")
+            }) {
                 Text(stringResource(Res.string.explorer_drive_get_winfsp))
             }
         }
