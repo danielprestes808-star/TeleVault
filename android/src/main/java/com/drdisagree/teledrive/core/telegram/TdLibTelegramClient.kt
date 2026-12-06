@@ -813,8 +813,11 @@ class TdLibTelegramClient(
                 val chat = send(TdApi.GetChat(chatId))
                 if (chat.hasProtectedContent) return@mapNotNull null
                 when (val type = chat.type) {
-                    is TdApi.ChatTypeSupergroup -> TelegramMediaSource(chat.id, chat.title, false,
-                        type.isChannel && send(TdApi.GetSupergroup(type.supergroupId)).status is TdApi.ChatMemberStatusCreator)
+                    is TdApi.ChatTypeSupergroup -> {
+                        val group = if (type.isChannel) send(TdApi.GetSupergroup(type.supergroupId)) else null
+                        val own = group?.status is TdApi.ChatMemberStatusCreator
+                        TelegramMediaSource(chat.id, chat.title, false, own, own && group?.usernames?.activeUsernames.isNullOrEmpty())
+                    }
                     is TdApi.ChatTypeBasicGroup -> TelegramMediaSource(chat.id, chat.title, false)
                     else -> null
                 }

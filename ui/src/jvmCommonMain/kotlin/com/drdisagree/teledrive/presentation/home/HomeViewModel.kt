@@ -36,6 +36,7 @@ import com.drdisagree.teledrive.domain.repository.TelegramAuthRepository
 import com.drdisagree.teledrive.domain.repository.TransferRepository
 import com.drdisagree.teledrive.presentation.common.UiText
 import com.drdisagree.teledrive.presentation.common.toUiText
+import com.drdisagree.teledrive.resources.index_saved
 import com.drdisagree.teledrive.resources.storage_cleanup_result
 import com.drdisagree.teledrive.resources.telegram_sources_failed
 import com.drdisagree.teledrive.resources.Res
@@ -129,12 +130,13 @@ class HomeViewModel(
 
     val checkingCopies = MutableStateFlow<Long?>(null)
 
-    fun checkCopies(chatId: Long) {
+    fun checkCopies(chatId: Long, saveIndex: Boolean = false) {
         if (!checkingCopies.compareAndSet(null, chatId)) return
         viewModelScope.launch {
             try {
-                when (val result = syncRepository.indexBackupDrive(chatId)) {
-                    is AppResult.Success -> _messages.emit(UiText.Resource(Res.string.storage_cleanup_result, result.value.archivedCopies))
+                when (val result = if (saveIndex) syncRepository.saveDriveIndex(chatId) else syncRepository.indexBackupDrive(chatId)) {
+                    is AppResult.Success -> _messages.emit(if (saveIndex) UiText.Resource(Res.string.index_saved)
+                        else UiText.Resource(Res.string.storage_cleanup_result, result.value.archivedCopies))
                     is AppResult.Failure -> _messages.emit(result.error.toUiText())
                 }
             } catch (error: kotlinx.coroutines.CancellationException) {

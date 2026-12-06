@@ -26,7 +26,7 @@ class IndexSnapshot(
                 document.caption.startsWith(IndexSnapshotFile.MARKER)
 
     suspend fun load(chatId: Long): List<RemoteDocument> {
-        val messageId = folderStateSynchronizer.indexMessageId ?: return emptyList()
+        val messageId = folderStateSynchronizer.indexMessageId(chatId) ?: return emptyList()
         val document = telegramClient.getDocument(chatId, messageId)
             ?.takeIf(::isSnapshot)
             ?: return emptyList()
@@ -52,15 +52,16 @@ class IndexSnapshot(
     suspend fun refresh(
         chatId: Long,
         documents: List<RemoteDocument>,
-        snapshots: List<RemoteDocument>
+        snapshots: List<RemoteDocument>,
+        force: Boolean = false
     ) {
-        if (documents.size < MIN_ENTRIES) return
+        if (!force && documents.size < MIN_ENTRIES) return
         val newest = snapshots.maxByOrNull { it.messageId }
         val ageSeconds = newest?.let { System.currentTimeMillis() / 1000 - it.dateSeconds }
-        if (ageSeconds != null && ageSeconds < REFRESH_SECONDS) return
+        if (!force && ageSeconds != null && ageSeconds < REFRESH_SECONDS) return
         val fingerprint = fingerprintOf(documents)
-        if (newest != null && newest.caption.endsWith(fingerprint) &&
-            folderStateSynchronizer.indexMessageId == newest.messageId
+        if (!force && newest != null && newest.caption.endsWith(fingerprint) &&
+            folderStateSynchronizer.indexMessageId(chatId) == newest.messageId
         ) return
 
         val staging = File(storagePaths.cacheDir, IndexSnapshotFile.FILE_NAME)
@@ -83,8 +84,8 @@ class IndexSnapshot(
             ).collect { event ->
                 if (event is TelegramUploadEvent.Completed) uploaded = event.document
             }
-            val written = uploaded ?: return
-            folderStateSynchronizer.pointIndexAt(written.messageId)
+            val written = checkNotNull(uploaded) { "Index upload did not complete" }
+            folderStateSynchronizer.pointIndexAt(chatId, written.messageId)
             if (snapshots.isNotEmpty()) {
                 telegramClient.deleteMessages(chatId, snapshots.map { it.messageId })
             }

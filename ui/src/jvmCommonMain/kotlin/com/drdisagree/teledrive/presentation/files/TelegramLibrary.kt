@@ -64,6 +64,9 @@ internal fun TelegramLibrary() {
     }
     LaunchedEffect(chat) { execute { load() } }
     val savedTitle = stringResource(Res.string.telegram_sources_saved)
+    fun linked(source: TelegramMediaSource): Boolean = source.chatId in account.references ||
+        (source.isOwnedPrivateChannel && source.chatId !in account.hiddenReferences &&
+            source.chatId !in account.destinations.values && source.chatId !in account.sources)
     val selected = sources.find { it.chatId == chat }
     val title = if (selected?.isSavedMessages == true) stringResource(Res.string.telegram_sources_saved)
         else selected?.title ?: stringResource(Res.string.telegram_library)
@@ -83,13 +86,13 @@ internal fun TelegramLibrary() {
         }
         if (chat == null) {
             val visible = sources.filter { if (manage) (if (it.isSavedMessages) savedTitle else it.title).contains(search.trim(), true)
-                else it.chatId in account.references }
+                else linked(it) }
             if (visible.isEmpty() && !busy && !error) item { Text(stringResource(Res.string.ref_none)) }
             items(visible, key = { it.chatId }) { source ->
                 val label = if (source.isSavedMessages) savedTitle else source.title
                 if (manage) ListItem(headlineContent = { Text(label) }, supportingContent = {
-                    Text(stringResource(if (source.chatId in account.references) Res.string.ref_hide else Res.string.ref_show))
-                }, trailingContent = { Switch(checked = source.chatId in account.references, enabled = !busy,
+                    Text(stringResource(if (linked(source)) Res.string.ref_hide else Res.string.ref_show))
+                }, trailingContent = { Switch(checked = linked(source), enabled = !busy,
                     onCheckedChange = { show -> scope.launch { execute { registry.showInLibrary(source.chatId, show) } } }) })
                 else OutlinedButton(enabled = !busy, onClick = { chat = source.chatId }) { Text(label) }
             }

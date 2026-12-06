@@ -15,6 +15,7 @@ class AccountSyncRegistryTest {
         val state = AccountSyncRegistry.reduce(listOf(record(4, "view -22 1"), record(3, "view -10 0"),
             record(1, "view -10 1"), record(2, "view -22 0"), record(5, "view -22 invalid")))
         assertEquals(setOf(-22L), state.references)
+        assertEquals(setOf(-10L), state.hiddenReferences)
         assertEquals(emptyMap<Long, AccountSyncSource>(), state.sources)
     }
 

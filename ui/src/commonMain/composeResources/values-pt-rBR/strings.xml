@@ -1207,4 +1207,6 @@
     <string name="backup_route">Arquivos novos → %1$s</string>
     <string name="copy_sources_count">%1$d conversas atribuídas a backup</string>
     <string name="library_links_count">Consultar originais · %1$d conversas vinculadas</string>
+    <string name="save_group_index">Salvar índice neste supergrupo</string>
+    <string name="index_saved">Índice salvo no supergrupo do Telegram</string>
 </resources>

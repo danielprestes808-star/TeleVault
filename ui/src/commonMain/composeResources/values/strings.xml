@@ -1211,4 +1211,6 @@
     <string name="backup_route">New files → %1$s</string>
     <string name="copy_sources_count">%1$d conversations assigned to backup</string>
     <string name="library_links_count">Browse original messages · %1$d linked conversations</string>
+    <string name="save_group_index">Save index to this group</string>
+    <string name="index_saved">Index saved in the Telegram group</string>
 </resources>

@@ -84,6 +84,9 @@ class SyncRepositoryImpl(
     @Volatile
     private var lastFullSyncAt = 0L
 
+    override suspend fun saveDriveIndex(chatId: Long): AppResult<SyncStats> =
+        runSync(incremental = false, quiet = true, requestedChat = chatId, saveIndex = true)
+
     override suspend fun fullResync(): AppResult<SyncStats> =
         runSync(incremental = false)
 
@@ -201,7 +204,8 @@ class SyncRepositoryImpl(
     private suspend fun runSync(
         incremental: Boolean,
         quiet: Boolean = false,
-        requestedChat: Long? = null
+        requestedChat: Long? = null,
+        saveIndex: Boolean = false
     ): AppResult<SyncStats> =
         syncMutex.withLock {
             if (!quiet) {
@@ -209,7 +213,7 @@ class SyncRepositoryImpl(
                 _indexedSoFar.value = 0
             }
             try {
-                doSync(incremental, quiet, requestedChat).also { result ->
+                doSync(incremental, quiet, requestedChat, saveIndex).also { result ->
                     if (requestedChat == null && !incremental && result is AppResult.Success) {
                         lastFullSyncAt = System.currentTimeMillis()
                     }
@@ -242,7 +246,8 @@ class SyncRepositoryImpl(
     private suspend fun doSync(
         incremental: Boolean,
         quiet: Boolean,
-        requestedChat: Long? = null
+        requestedChat: Long? = null,
+        saveIndex: Boolean = false
     ): AppResult<SyncStats> {
         val prefs = settingsRepository.preferences.first()
         val chatId = requestedChat ?: telegramClient.ensureStorageChat(prefs.storageChatId)
@@ -356,7 +361,10 @@ class SyncRepositoryImpl(
             partial = incremental || !exhausted
         )
         val archived = if (!incremental && exhausted) archiveConfirmedCopies(chatId, channelDocuments) else 0
-        if (!incremental && exhausted && requestedChat == null) {
+        if (saveIndex) {
+            check(exhausted && result is AppResult.Success) { "Incomplete drive scan" }
+            indexSnapshot.refresh(chatId, channelDocuments, snapshots, force = true)
+        } else if (!incremental && exhausted && requestedChat == null) {
             runCatching { indexSnapshot.refresh(chatId, channelDocuments, snapshots) }
                 .onFailure { SafeLog.w(TAG, "Index snapshot refresh failed", it) }
         }

@@ -81,14 +81,14 @@ class IndexSnapshotTest {
     fun `an outdated snapshot is replaced and the old one removed`() = runBlocking {
         telegram.documents = drive(120)
         harness.newSync().fullResync()
-        val first = harness.folderState.indexMessageId!!
+        val first = harness.folderState.indexMessageId(TEST_CHAT)!!
 
         telegram.documents = drive(121)
         harness.newSync().fullResync()
 
         assertEquals(2, snapshotUploads())
         assertTrue(first in telegram.deletedMessages)
-        assertTrue(first != harness.folderState.indexMessageId)
+        assertTrue(first != harness.folderState.indexMessageId(TEST_CHAT))
     }
 
     @Test
@@ -99,6 +99,15 @@ class IndexSnapshotTest {
         harness.newSync().fullResync()
 
         assertEquals(1, snapshotUploads())
+    }
+
+    @Test
+    fun `a manual snapshot also saves small groups`() = runBlocking {
+        telegram.documents = drive(3)
+        assertTrue(harness.newSync().saveDriveIndex(TEST_CHAT).isSuccess)
+        assertEquals(1, snapshotUploads())
+        assertNotNull(harness.folderState.indexMessageId(TEST_CHAT))
+        assertNull(harness.folderState.indexMessageId(TEST_CHAT + 1))
     }
 
     private suspend fun wipeIndex() {

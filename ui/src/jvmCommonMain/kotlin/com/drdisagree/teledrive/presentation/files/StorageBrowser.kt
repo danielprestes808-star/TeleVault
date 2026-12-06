@@ -83,6 +83,10 @@ internal fun StorageBrowser(onTelegram: () -> Unit, onGallery: () -> Unit, onOpe
                                 Text(stringResource(Res.string.storage_other_content))
                             }
                             if (expanded) {
+                                TextButton(enabled = checking == null && !busy,
+                                    onClick = { viewModel.checkCopies(drive.chatId, saveIndex = true) }) {
+                                    Text(stringResource(Res.string.save_group_index))
+                                }
                                 for (row in folders.filter { it.folder.id !in known || it.folder.id in own && it.folder.id in other }) {
                                     TextButton(enabled = !busy, onClick = {
                                         viewModel.openAccountDrive(drive.chatId) { onOpen(row.folder.id) }

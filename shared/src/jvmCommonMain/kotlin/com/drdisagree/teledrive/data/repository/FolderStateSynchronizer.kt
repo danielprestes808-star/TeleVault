@@ -42,9 +42,13 @@ class FolderStateSynchronizer(
 
     private val mutex = Mutex()
 
-    @Volatile
-    var indexMessageId: Long? = null
-        private set
+    private val indexPointers = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+
+    fun indexMessageId(chatId: Long): Long? = indexPointers[chatId]
+
+    private fun rememberIndex(chatId: Long, messageId: Long?) {
+        if (messageId == null) indexPointers.remove(chatId) else indexPointers[chatId] = messageId
+    }
 
     /**
      * A document unreadable without the content key is replaced, since waiting for that key would
@@ -52,10 +56,10 @@ class FolderStateSynchronizer(
      */
     suspend fun push() = mutex.withLock { publish(pointIndexAt = null) }
 
-    suspend fun pointIndexAt(messageId: Long) = mutex.withLock { publish(pointIndexAt = messageId) }
+    suspend fun pointIndexAt(chatId: Long, messageId: Long) = mutex.withLock { publish(pointIndexAt = messageId, group = chatId) }
 
-    private suspend fun publish(pointIndexAt: Long?) {
-        val chatId = storageChatId()
+    private suspend fun publish(pointIndexAt: Long?, group: Long? = null) {
+        val chatId = group ?: storageChatId()
         val existing = findStateDocuments(chatId)
         var remote: RemoteFolderState? = null
         for (document in existing) {
@@ -94,7 +98,7 @@ class FolderStateSynchronizer(
             staging.delete()
         }
         tombstoneDao.deleteOlderThan(deletionCutoff())
-        indexMessageId = state.indexMessageId
+        rememberIndex(chatId, state.indexMessageId)
     }
 
     /**
@@ -129,7 +133,7 @@ class FolderStateSynchronizer(
             remote = combined(remote, read.state)
         }
         val found = remote ?: return@withLock 0
-        if (requestedChat == null) indexMessageId = found.indexMessageId
+        rememberIndex(chatId, found.indexMessageId)
         applyLocally(chatId, merged(chatId, found))
     }
 

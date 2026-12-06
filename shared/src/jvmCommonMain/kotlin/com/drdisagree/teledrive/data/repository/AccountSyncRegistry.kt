@@ -29,7 +29,8 @@ data class AccountSyncState(
     val sources: Map<Long, AccountSyncSource> = emptyMap(),
     val destinations: Map<DriveOrigin, Long> = emptyMap(),
     val roots: Map<Pair<Long, DriveOrigin>, Set<String>> = emptyMap(),
-    val references: Set<Long> = emptySet()
+    val references: Set<Long> = emptySet(),
+    val hiddenReferences: Set<Long> = emptySet()
 )
 
 /** Saved Messages is the account-wide source of truth. Each source has one owning installation. */
@@ -149,7 +150,8 @@ class AccountSyncRegistry(
 
     suspend fun showInLibrary(chatId: Long, visible: Boolean) = lock.withLock {
         require(chatId != 0L)
-        if ((chatId in read().references) != visible) {
+        val current = read()
+        if (if (visible) chatId !in current.references else chatId !in current.hiddenReferences) {
             val record = telegram.appendAccountRecord("$MARKER\nview $chatId ${if (visible) 1 else 0}")
             read(listOf(record))
             ActivityHistory.add(ActivityHistory.Kind.LIBRARY_CHANGE)
@@ -190,6 +192,7 @@ class AccountSyncRegistry(
 
         internal fun reduce(records: List<TelegramAccountRecord>): AccountSyncState {
             val references = mutableSetOf<Long>()
+            val hiddenReferences = mutableSetOf<Long>()
             val roots = mutableMapOf<Pair<Long, DriveOrigin>, MutableSet<String>>()
             val sources = mutableMapOf<Long, AccountSyncSource>()
             val destinations = mutableMapOf<DriveOrigin, Long>()
@@ -200,7 +203,10 @@ class AccountSyncRegistry(
                     "view" -> {
                         if (parts.size != 3) continue
                         val chat = parts[1].toLongOrNull()?.takeIf { it != 0L } ?: continue
-                        when (parts[2]) { "1" -> references.add(chat); "0" -> references.remove(chat) }
+                        when (parts[2]) {
+                            "1" -> { references.add(chat); hiddenReferences.remove(chat) }
+                            "0" -> { references.remove(chat); hiddenReferences.add(chat) }
+                        }
                     }
                     "source", "progress" -> {
                         if (parts.size != 5) continue
@@ -237,7 +243,7 @@ class AccountSyncRegistry(
                     }
                 }
             }
-            return AccountSyncState(sources.toMap(), destinations.toMap(), roots, references.toSet())
+            return AccountSyncState(sources.toMap(), destinations.toMap(), roots, references.toSet(), hiddenReferences.toSet())
         }
 
         private fun legacySources(prefs: UserPreferences): List<AccountSyncSource> {

@@ -17,6 +17,8 @@ interface SyncRepository {
      */
     suspend fun indexBackupDrive(chatId: Long, onlyNew: Boolean = false): AppResult<SyncStats>
 
+    suspend fun saveDriveIndex(chatId: Long): AppResult<SyncStats>
+
     suspend fun fullResync(): AppResult<SyncStats>
 
     suspend fun incrementalSync(): AppResult<SyncStats>

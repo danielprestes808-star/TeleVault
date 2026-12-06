@@ -88,6 +88,20 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             val capabilities = LocalPlatformCapabilities.current
             val platform = LocalPlatformScreens.current
+            val auth = koinInject<com.drdisagree.teledrive.domain.repository.TelegramAuthRepository>()
+            val authState by auth.authState.collectAsStateWithLifecycle()
+            var accountName by remember(authState) { mutableStateOf("") }
+            LaunchedEffect(authState) {
+                if (authState == com.drdisagree.teledrive.core.telegram.TelegramAuthState.Ready) {
+                    val result = auth.getCurrentUser()
+                    if (result is com.drdisagree.teledrive.core.common.AppResult.Success) {
+                        accountName = result.value.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                            ?: listOf(result.value.firstName, result.value.lastName).filter { it.isNotBlank() }.joinToString(" ")
+                    }
+                }
+            }
+            if (accountName.isNotBlank()) Text(accountName, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleMedium)
             val registry = koinInject<AccountSyncRegistry>()
             val account by registry.state.collectAsStateWithLifecycle()
             val channelRepo = koinInject<ChannelRepository>()
