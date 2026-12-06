@@ -98,7 +98,8 @@ class SettingsViewModel(
     private val debugLogRecorder: DebugLogRecorder,
     private val duplicateCleaner: DuplicateCleaner,
     private val transferRepository: TransferRepository,
-    private val lanBridgeRepository: LanBridgeRepository
+    private val lanBridgeRepository: LanBridgeRepository,
+    private val backupTarget: com.drdisagree.teledrive.data.repository.DeviceBackupTarget
 ) : ViewModel() {
 
     private val backupFolderEditMutex = Mutex()
@@ -281,9 +282,9 @@ class SettingsViewModel(
         )
     }
 
-    val backupFolders: StateFlow<Set<String>> = settingsRepository.preferences
-        .map { it.storageChatId }
-        .distinctUntilChanged()
+    val deviceDestination = backupTarget.changes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val backupFolders: StateFlow<Set<String>> = backupTarget.changes
         .flatMapLatest { chatId ->
             channelRepository.observeChannels().map { channels ->
                 channels.firstOrNull { it.chatId == chatId }?.backupFolders.orEmpty()
@@ -291,9 +292,7 @@ class SettingsViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    val backupAllStorage: StateFlow<Boolean> = settingsRepository.preferences
-        .map { it.storageChatId }
-        .distinctUntilChanged()
+    val backupAllStorage: StateFlow<Boolean> = backupTarget.changes
         .flatMapLatest { chatId ->
             channelRepository.observeChannels().map { channels ->
                 channels.firstOrNull { it.chatId == chatId }?.backupAllStorage ?: true
@@ -304,7 +303,7 @@ class SettingsViewModel(
     fun setBackupAllStorage(enabled: Boolean) {
         viewModelScope.launch {
             backupFolderEditMutex.withLock {
-                val chatId = settingsRepository.preferences.first().storageChatId ?: run {
+                val chatId = backupTarget.resolve() ?: run {
                     _messages.tryEmit(UiText.Resource(Res.string.settings_folder_edit_no_drive))
                     return@withLock
                 }
@@ -333,7 +332,7 @@ class SettingsViewModel(
     private fun editBackupFolders(transform: (Set<String>) -> Set<String>) {
         viewModelScope.launch {
             backupFolderEditMutex.withLock {
-                val chatId = settingsRepository.preferences.first().storageChatId
+                val chatId = backupTarget.resolve()
                 if (chatId == null) {
                     _messages.tryEmit(UiText.Resource(Res.string.settings_folder_edit_no_drive))
                     return@withLock

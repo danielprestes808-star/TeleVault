@@ -1164,4 +1164,9 @@
     <string name="storage_pc">PC</string>
     <string name="storage_other">Other</string>
     <string name="storage_open_folders">Open folders and files</string>
+    <string name="storage_other_content">Other content in this group</string>
+    <string name="storage_open_group">Browse entire supergroup</string>
+    <string name="storage_check_copies">Check duplicate files</string>
+    <string name="storage_checking_copies">Checking…</string>
+    <string name="storage_cleanup_result">Extra copies moved to trash: %1$d</string>
 </resources>

@@ -326,7 +326,7 @@ fun SettingsSectionScreen(
                 )
 
                 SettingsSectionType.PC_BACKUP ->
-                    PcBackupSection(state.preferences.storageChatId, viewModel, onOpenChannels)
+                    PcBackupSection(viewModel.deviceDestination.collectAsStateWithLifecycle().value, viewModel, onOpenChannels)
 
                 SettingsSectionType.TELEGRAM_SOURCES -> TelegramSourcesSection(
                     driveId = state.preferences.storageChatId,

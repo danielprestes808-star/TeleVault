@@ -45,6 +45,7 @@ class AppViewModel(
     private val appLockManager: AppLockManager,
     private val localDataWiper: LocalDataWiper,
     private val updateChecker: UpdateChecker,
+    private val backupTarget: com.drdisagree.teledrive.data.repository.DeviceBackupTarget,
     private val damagedUploads: DamagedUploads
 ) : ViewModel() {
 
@@ -127,7 +128,7 @@ class AppViewModel(
      * whole storage every time the app starts is work the schedulers and the media watcher cover.
      */
     private suspend fun catchUpBackup() {
-        val chatId = settingsRepository.preferences.first().storageChatId ?: return
+        val chatId = backupTarget.resolve() ?: return
         if (channelRepository.backupFolders(chatId).isEmpty()) return
         if (backupRepository.observeLastBackupAt().first() != null) return
         backupRepository.startBackup(BackupTrigger.SCHEDULED)

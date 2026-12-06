@@ -23,6 +23,7 @@ import com.drdisagree.teledrive.data.repository.ActiveChannel
 import com.drdisagree.teledrive.data.repository.AccountSyncRegistry
 import com.drdisagree.teledrive.core.transfer.BackupScanScheduler
 import com.drdisagree.teledrive.domain.model.BackupTrigger
+import com.drdisagree.teledrive.domain.model.DriveOrigin
 import com.drdisagree.teledrive.domain.model.DriveChannel
 import com.drdisagree.teledrive.domain.model.StorageSlice
 import com.drdisagree.teledrive.domain.model.UserPreferences
@@ -35,6 +36,7 @@ import com.drdisagree.teledrive.domain.repository.TelegramAuthRepository
 import com.drdisagree.teledrive.domain.repository.TransferRepository
 import com.drdisagree.teledrive.presentation.common.UiText
 import com.drdisagree.teledrive.presentation.common.toUiText
+import com.drdisagree.teledrive.resources.storage_cleanup_result
 import com.drdisagree.teledrive.resources.telegram_sources_failed
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.home_backing_up_new_files
@@ -104,6 +106,8 @@ class HomeViewModel(
     val accountDrives: StateFlow<List<DriveChannel>> = channelRepository.observeChannels()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    fun rootFolders(chatId: Long) = folderDao.observeChildrenWithCountsScoped(null, chatId, false, false)
+
     fun backupPreview(chatId: Long): Flow<BackupCardPreview> {
         val remoteDate = storageChannels.latestBackedUpMessage(chatId).distinctUntilChanged()
             .mapLatest { messageId ->
@@ -123,6 +127,26 @@ class HomeViewModel(
     private val _findingDrives = MutableStateFlow(false)
     val findingDrives: StateFlow<Boolean> = _findingDrives.asStateFlow()
 
+    val checkingCopies = MutableStateFlow<Long?>(null)
+
+    fun checkCopies(chatId: Long) {
+        if (!checkingCopies.compareAndSet(null, chatId)) return
+        viewModelScope.launch {
+            try {
+                when (val result = syncRepository.indexBackupDrive(chatId)) {
+                    is AppResult.Success -> _messages.emit(UiText.Resource(Res.string.storage_cleanup_result, result.value.archivedCopies))
+                    is AppResult.Failure -> _messages.emit(result.error.toUiText())
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _messages.emit(UiText.Resource(Res.string.telegram_sources_failed))
+            } finally {
+                checkingCopies.value = null
+            }
+        }
+    }
+
     private var indexJob: kotlinx.coroutines.Job? = null
 
     fun refreshAccountDrives(reportError: Boolean = true) {
@@ -136,6 +160,11 @@ class HomeViewModel(
                     is AppResult.Success -> {
                         val known = result.value.map { it.chatId }.toSet()
                         for (chatId in selected - known) channelRepository.useExistingForum(chatId)
+                        for (drive in result.value) {
+                            for ((role, evidence) in storageChannels.backupRootEvidence(drive.chatId).groupBy { it.origin }) {
+                                accountRegistry.registerRoots(drive.chatId, DriveOrigin.valueOf(role), evidence.map { it.rootId }.toSet())
+                            }
+                        }
                         indexJob?.cancel()
                         indexJob = viewModelScope.launch {
                             for (chatId in selected) {

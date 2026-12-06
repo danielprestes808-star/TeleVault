@@ -287,8 +287,12 @@ class ChannelRepositoryImpl(
 
         val legacy = settingsRepository.preferences.first().backupFolders
         if (legacy.isEmpty()) return emptySet()
+        val legacyRole = if (legacy.all { it.startsWith("/storage/") || it.startsWith("/sdcard/") ||
+            it.startsWith("content://") }) DriveOrigin.MOBILE else DriveOrigin.COMPUTER
+        if (originOf(chatId) != legacyRole) return emptySet()
         setBackupFolders(chatId, legacy)
         setBackupAllStorage(chatId, false)
+        settingsRepository.update { it.copy(backupFolders = it.backupFolders - legacy) }
         SafeLog.d(TAG, "Adopted ${legacy.size} backup folders from device settings")
         return legacy
     }

@@ -355,15 +355,15 @@ class SyncRepositoryImpl(
             chatId, seenMessageIds, mappedBeforeScan, inserted, updated, locked,
             partial = incremental || !exhausted
         )
-        if (!incremental && exhausted) archiveConfirmedCopies(chatId, channelDocuments)
+        val archived = if (!incremental && exhausted) archiveConfirmedCopies(chatId, channelDocuments) else 0
         if (!incremental && exhausted && requestedChat == null) {
             runCatching { indexSnapshot.refresh(chatId, channelDocuments, snapshots) }
                 .onFailure { SafeLog.w(TAG, "Index snapshot refresh failed", it) }
         }
-        return result
+        return if (result is AppResult.Success) AppResult.Success(result.value.copy(archivedCopies = archived)) else result
     }
 
-    private suspend fun archiveConfirmedCopies(chatId: Long, documents: List<RemoteDocument>) {
+    private suspend fun archiveConfirmedCopies(chatId: Long, documents: List<RemoteDocument>): Int {
         // Only TeleVault manifests identify app-owned files. Keep the oldest confirmed message.
         val groups = documents.asSequence().filter { it.chatId == chatId }.distinctBy { it.messageId }
             .mapNotNull { document ->
@@ -374,7 +374,7 @@ class SyncRepositoryImpl(
                     ?: return@mapNotNull null
                 (identity to manifest.sizeBytes) to (document.messageId to manifest.fileId)
             }.groupBy({ it.first }, { it.second })
-        var changed = false
+        var archived = 0
         for (copies in groups.values.filter { it.size > 1 }) {
             database.inImmediateTransaction {
                 val live = copies.sortedBy { it.first }.mapNotNull { (messageId, id) ->
@@ -387,11 +387,12 @@ class SyncRepositoryImpl(
                     database.backupDao().redirectBackupRecords(chatId, duplicate.id, keep.id)
                     fileDao.moveToTrash(listOf(duplicate.id), System.currentTimeMillis())
                     fileDao.markPendingPublish(listOf(duplicate.id))
-                    changed = true
+                    archived++
                 }
             }
         }
-        if (changed) publishScheduler.kick()
+        if (archived > 0) publishScheduler.kick()
+        return archived
     }
 
     private suspend fun applySnapshot(chatId: Long, quiet: Boolean): Int {

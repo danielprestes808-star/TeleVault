@@ -75,7 +75,10 @@ class DuplicateCleaner(
             for (duplicate in group.duplicates) {
                 done++
                 val messageId = duplicate.messageId
-                if (messageId == null) {
+                if (messageId == null || group.keep.chatId != chatId || duplicate.chatId != chatId ||
+                    messageId == group.keep.messageId || duplicate.sizeBytes != group.keep.sizeBytes ||
+                    fileDao.byId(group.keep.id)?.let { it.chatId == chatId && it.messageId == group.keep.messageId &&
+                        it.contentHash == group.contentHash && it.trashedAt == null } != true) {
                     failed++
                     onProgress(done, total)
                     continue
@@ -134,14 +137,14 @@ class DuplicateCleaner(
 fun groupDuplicates(files: List<FileEntity>): List<DuplicateGroup> =
     files
         .filter { !it.contentHash.isNullOrBlank() && it.messageId != null }
-        .groupBy { it.contentHash!! }
+        .groupBy { Triple(it.chatId, it.contentHash!!, it.sizeBytes) }
         .mapNotNull { (hash, group) ->
             if (group.size < 2) return@mapNotNull null
             val ordered = group.sortedWith(
                 compareBy({ it.messageId ?: Long.MAX_VALUE }, { it.addedAt })
             )
             DuplicateGroup(
-                contentHash = hash,
+                contentHash = hash.second,
                 sizeBytes = ordered.first().sizeBytes,
                 keep = ordered.first(),
                 duplicates = ordered.drop(1)

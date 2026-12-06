@@ -1160,4 +1160,9 @@
     <string name="storage_pc">PC</string>
     <string name="storage_other">Outros</string>
     <string name="storage_open_folders">Abrir pastas e arquivos</string>
+    <string name="storage_other_content">Outros conteúdos deste grupo</string>
+    <string name="storage_open_group">Explorar supergrupo completo</string>
+    <string name="storage_check_copies">Verificar arquivos iguais</string>
+    <string name="storage_checking_copies">Verificando…</string>
+    <string name="storage_cleanup_result">Cópias extras enviadas à lixeira: %1$d</string>
 </resources>

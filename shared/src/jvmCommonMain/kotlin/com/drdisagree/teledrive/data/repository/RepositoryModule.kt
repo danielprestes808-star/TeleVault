@@ -23,6 +23,7 @@ val repositoryModule = module {
     singleOf(::ManifestCodec)
     singleOf(::ActiveChannel)
     singleOf(::AccountSyncRegistry)
+    singleOf(::DeviceBackupTarget)
     singleOf(::ChannelOwnership)
     singleOf(::FolderOwnershipRepair)
     singleOf(::FileManifestPublisher)

@@ -45,8 +45,8 @@ internal fun TelegramSourceSync() {
                 val previous = if (origin == DriveOrigin.MOBILE) localChannels.phoneBackupDrives() else emptyList()
                 val candidate = known.firstOrNull { it.isActive && it.chatId in previous }
                     ?: known.singleOrNull { it.chatId in previous }
-                    ?: known.firstOrNull { it.isActive && (it.origin == origin ||
-                        it.origin == DriveOrigin.UNCLASSIFIED && (it.isImported || origin == DriveOrigin.MOBILE)) }
+                    ?: known.firstOrNull { it.isActive && it.origin == origin }
+                    ?: known.singleOrNull { it.origin == origin }
                 if (candidate != null) registry.selectDestination(origin, candidate.chatId)
             }
         } catch (error: CancellationException) {

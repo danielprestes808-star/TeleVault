@@ -8,8 +8,22 @@ import com.drdisagree.teledrive.data.local.entity.StorageChannelEntity
 import com.drdisagree.teledrive.data.local.entity.FileEntity
 import kotlinx.coroutines.flow.Flow
 
+data class BackupRootEvidence(val rootId: String, val origin: String)
+
 @Dao
 interface StorageChannelDao {
+
+    @Query("""WITH RECURSIVE tree(id, rootId) AS (
+        SELECT id, id FROM folders WHERE chatId = :chatId AND parentId IS NULL AND trashedAt IS NULL
+        UNION SELECT f.id, t.rootId FROM folders f JOIN tree t ON f.parentId = t.id
+        WHERE f.chatId = :chatId AND f.trashedAt IS NULL)
+        SELECT DISTINCT t.rootId, CASE WHEN b.sourcePath LIKE '/storage/%' OR b.sourcePath LIKE '/sdcard/%'
+        OR b.sourcePath LIKE 'content://%' THEN 'MOBILE' ELSE 'COMPUTER' END AS origin
+        FROM tree t JOIN files f ON f.folderId = t.id JOIN backup_records b ON b.fileId = f.id
+        WHERE b.chatId = :chatId AND f.chatId = :chatId AND f.trashedAt IS NULL AND
+        (b.sourcePath LIKE '/storage/%' OR b.sourcePath LIKE '/sdcard/%' OR b.sourcePath LIKE 'content://%'
+        OR substr(b.sourcePath, 1, 2) = char(92, 92) OR b.sourcePath GLOB '[A-Za-z]:*' OR b.sourcePath LIKE '/Users/%' OR b.sourcePath LIKE '/home/%')""")
+    suspend fun backupRootEvidence(chatId: Long): List<BackupRootEvidence>
 
     @Query("""SELECT * FROM files WHERE chatId = :chatId AND messageId IS NOT NULL
         AND backupState = 'BACKED_UP' AND category IN ('IMAGE', 'VIDEO')

@@ -80,7 +80,7 @@ fun AppNavHost(
                     onOpenTrash = { navController.navigateOnce(Route.Trash) },
                     onOpenChannels = { navController.navigateOnce(Route.Channels) },
                     onOpenBackupMedia = { navController.navigateOnce(Route.GalleryAlbum(null, it, backupMedia = true)) },
-                    onOpenActiveFiles = { navController.navigateOnce(Route.Files()) },
+                    onOpenActiveFiles = { navController.navigateOnce(Route.Storage) },
                     onOpenDriveTool = { section ->
                         navController.navigateOnce(Route.SettingsSection(section.name))
                     },
@@ -102,7 +102,7 @@ fun AppNavHost(
         composable<Route.Storage> {
             UnderBottomBar {
                 com.drdisagree.teledrive.presentation.files.StorageBrowser(
-                    onOpen = { navController.navigateOnce(Route.Files()) }
+                    onOpen = { folder -> navController.navigateOnce(Route.Files(folder)) }
                 )
             }
         }

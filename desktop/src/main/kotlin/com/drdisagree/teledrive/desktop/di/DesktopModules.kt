@@ -139,6 +139,7 @@ val desktopModule = module {
     // Picked up by TransferExecutor and by the album scan; the desktop has no content URIs and no
     // gallery albums, so both resolve to their plain implementations.
     single<LocalFileAccess> { PlainLocalFileAccess }
+    single { com.drdisagree.teledrive.domain.model.DriveOrigin.COMPUTER }
     single<MediaAlbumSource> { NoMediaAlbums }
     singleOf(::DesktopThumbnailStore) bind ThumbnailStore::class
     singleOf(::NoopThumbnailMemoryCache) bind ThumbnailMemoryCache::class

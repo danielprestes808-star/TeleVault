@@ -18,6 +18,7 @@ val filesModule = module {
  * definition of a type.
  */
 val mediaBackupModule = module {
+    single { com.drdisagree.teledrive.domain.model.DriveOrigin.MOBILE }
     single<MediaAlbumSource> { MediaStoreAlbumSource(get()) }
     single<LocalFileAccess> { ContentUriLocalFileAccess(get(), get()) }
 }

@@ -19,7 +19,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-internal fun StorageBrowser(onOpen: () -> Unit, viewModel: HomeViewModel = koinViewModel()) {
+internal fun StorageBrowser(onOpen: (String?) -> Unit, viewModel: HomeViewModel = koinViewModel()) {
     val drives by viewModel.accountDrives.collectAsStateWithLifecycle()
     val account by viewModel.accountState.collectAsStateWithLifecycle()
     val busy by viewModel.findingDrives.collectAsStateWithLifecycle()
@@ -28,9 +28,15 @@ internal fun StorageBrowser(onOpen: () -> Unit, viewModel: HomeViewModel = koinV
         roles.entries.firstOrNull { it.value == chat.chatId }?.key ?: chat.origin
     var chosen by rememberSaveable { mutableStateOf<DriveOrigin?>(null) }
     val current = chosen ?: drives.firstOrNull { it.isActive }?.let(::origin) ?: DriveOrigin.MOBILE
-    val groups = drives.filter { origin(it) == current }.sortedBy { it.displayName.lowercase() }
+    val groups = drives.filter { origin(it) == current || account.roots[it.chatId to current].orEmpty().isNotEmpty() }.sortedBy { it.displayName.lowercase() }
+    val checking by viewModel.checkingCopies.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(viewModel) { viewModel.refreshAccountDrives(reportError = true) }
+    LaunchedEffect(viewModel) {
+        while (true) {
+            viewModel.refreshAccountDrives(reportError = true)
+            kotlinx.coroutines.delay(15 * 60 * 1000L)
+        }
+    }
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it.load()) } }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp),
@@ -50,11 +56,39 @@ internal fun StorageBrowser(onOpen: () -> Unit, viewModel: HomeViewModel = koinV
             }
             if (!busy && groups.isEmpty()) item { Text(stringResource(Res.string.account_storage_no_device_drives)) }
             items(groups, key = { it.chatId }) { drive ->
-                OutlinedCard(onClick = { viewModel.openAccountDrive(drive.chatId, onOpen) },
-                    enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                val folders by remember(drive.chatId) { viewModel.rootFolders(drive.chatId) }
+                    .collectAsStateWithLifecycle(emptyList())
+                val own = account.roots[drive.chatId to current].orEmpty()
+                val known = account.roots.filterKeys { it.first == drive.chatId }.values.flatten().toSet()
+                val other = account.roots.filterKeys { it.first == drive.chatId && it.second != current }.values.flatten().toSet()
+                var expanded by rememberSaveable(drive.chatId, current) { mutableStateOf(false) }
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(drive.displayName, style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(Res.string.storage_open_folders), style = MaterialTheme.typography.bodyMedium)
+                        for (row in folders.filter { it.folder.id in own && it.folder.id !in other }) {
+                            TextButton(enabled = !busy, onClick = {
+                                viewModel.openAccountDrive(drive.chatId) { onOpen(row.folder.id) }
+                            }) { Text(row.folder.name) }
+                        }
+                        TextButton(enabled = checking == null && !busy, onClick = { viewModel.checkCopies(drive.chatId) }) {
+                            Text(stringResource(if (checking == drive.chatId) Res.string.storage_checking_copies
+                                else Res.string.storage_check_copies))
+                        }
+                        if (origin(drive) == current) {
+                            TextButton(onClick = { expanded = !expanded }) {
+                                Text(stringResource(Res.string.storage_other_content))
+                            }
+                            if (expanded) {
+                                for (row in folders.filter { it.folder.id !in known || it.folder.id in own && it.folder.id in other }) {
+                                    TextButton(enabled = !busy, onClick = {
+                                        viewModel.openAccountDrive(drive.chatId) { onOpen(row.folder.id) }
+                                    }) { Text(row.folder.name) }
+                                }
+                                TextButton(enabled = !busy, onClick = {
+                                    viewModel.openAccountDrive(drive.chatId) { onOpen(null) }
+                                }) { Text(stringResource(Res.string.storage_open_group)) }
+                            }
+                        }
                     }
                 }
             }

@@ -5,5 +5,6 @@ data class SyncStats(
     val updated: Int,
     val detachedFromRemote: Int,
     /** Encrypted files skipped because the key backup is not restored yet. */
-    val lockedFiles: Int = 0
+    val lockedFiles: Int = 0,
+    val archivedCopies: Int = 0
 )

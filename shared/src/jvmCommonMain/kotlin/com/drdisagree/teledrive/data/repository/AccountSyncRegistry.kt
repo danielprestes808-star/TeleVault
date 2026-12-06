@@ -26,7 +26,8 @@ data class AccountSyncSource(
 
 data class AccountSyncState(
     val sources: Map<Long, AccountSyncSource> = emptyMap(),
-    val destinations: Map<DriveOrigin, Long> = emptyMap()
+    val destinations: Map<DriveOrigin, Long> = emptyMap(),
+    val roots: Map<Pair<Long, DriveOrigin>, Set<String>> = emptyMap()
 )
 
 /** Saved Messages is the account-wide source of truth. Each source has one owning installation. */
@@ -136,6 +137,17 @@ class AccountSyncRegistry(
         read(listOf(record))
     }
 
+    suspend fun registerRoots(chatId: Long, origin: DriveOrigin, ids: Set<String>) = lock.withLock {
+        val missing = ids.filter { it.matches(ROOT_ID) && it !in mutableState.value.roots[chatId to origin].orEmpty() }
+        if (missing.isEmpty()) return@withLock
+        val snapshot = read()
+        val records = (missing - snapshot.roots[chatId to origin].orEmpty()).chunked(24).map { group ->
+            telegram.appendAccountRecord("$MARKER\nroots ${origin.name} $chatId ${group.joinToString(" ")}")
+        }
+        if (records.isNotEmpty()) read(records)
+        Unit
+    }
+
     private suspend fun read(confirmed: List<TelegramAccountRecord> = emptyList()): AccountSyncState =
         reduce(telegram.readAccountRecords(MARKER) + confirmed).also { mutableState.value = it }
 
@@ -150,12 +162,14 @@ class AccountSyncRegistry(
     }
 
     companion object {
+        private val ROOT_ID = Regex("[A-Za-z0-9_-]{1,100}")
         internal const val MARKER = "TeleVaultAccountRegistryV1"
 
         private fun binding(source: AccountSyncSource): String =
             "$MARKER\nsource ${source.sourceId} ${source.driveId} ${source.deviceId} ${source.cursor ?: -1}"
 
         internal fun reduce(records: List<TelegramAccountRecord>): AccountSyncState {
+            val roots = mutableMapOf<Pair<Long, DriveOrigin>, MutableSet<String>>()
             val sources = mutableMapOf<Long, AccountSyncSource>()
             val destinations = mutableMapOf<DriveOrigin, Long>()
             for (record in records.distinctBy { it.messageId }.sortedBy { it.messageId }) {
@@ -179,6 +193,12 @@ class AccountSyncRegistry(
                             ) sources[id] = existing.copy(cursor = cursor)
                         }
                     }
+                    "roots" -> {
+                        if (parts.size < 4) continue
+                        val role = DriveOrigin.entries.firstOrNull { it.name == parts[1] && it != DriveOrigin.UNCLASSIFIED } ?: continue
+                        val chat = parts[2].toLongOrNull() ?: continue
+                        roots.getOrPut(chat to role) { mutableSetOf() }.addAll(parts.drop(3).filter(ROOT_ID::matches))
+                    }
                     "destination" -> {
                         if (parts.size != 3) continue
                         val origin = DriveOrigin.entries.firstOrNull { it.name == parts[1] }
@@ -191,7 +211,7 @@ class AccountSyncRegistry(
                     }
                 }
             }
-            return AccountSyncState(sources.toMap(), destinations.toMap())
+            return AccountSyncState(sources.toMap(), destinations.toMap(), roots)
         }
 
         private fun legacySources(prefs: UserPreferences): List<AccountSyncSource> {
