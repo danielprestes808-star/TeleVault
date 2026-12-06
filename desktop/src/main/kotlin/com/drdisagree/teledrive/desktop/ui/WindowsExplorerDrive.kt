@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,6 +24,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.drdisagree.teledrive.desktop.files.ExplorerMountController
 import com.drdisagree.teledrive.desktop.files.MountFailure
 import com.drdisagree.teledrive.presentation.platform.LocalUrlOpener
+import com.drdisagree.teledrive.desktop.MountPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import java.awt.Desktop
 import java.io.File
 import org.jetbrains.compose.resources.stringResource
@@ -33,7 +41,13 @@ internal fun WindowsExplorerDrive(driveId: Long?) {
     val controller = koinInject<ExplorerMountController>()
     val state by controller.state.collectAsStateWithLifecycle()
     var writable by remember(driveId) { mutableStateOf(false) }
-    var letter by remember { mutableStateOf("T") }
+    fun freeLetters(): List<String> {
+        val used = File.listRoots().map { it.path.first().uppercaseChar() }.toSet()
+        return ('D'..'Z').filterNot { it in used }.map { it.toString() }
+    }
+    var available by remember(state.letter, state.failure) { mutableStateOf(freeLetters()) }
+    var letter by remember(available) { mutableStateOf(if (MountPreferences.letter.toString() in available) MountPreferences.letter.toString() else available.firstOrNull().orEmpty()) }
+    var choosing by remember { mutableStateOf(false) }
     var showOptions by remember { mutableStateOf(false) }
     var openFailed by remember { mutableStateOf(false) }
 
@@ -49,17 +63,46 @@ internal fun WindowsExplorerDrive(driveId: Long?) {
                 Text(stringResource(Res.string.explorer_options, letter))
             }
             if (showOptions) {
-                OutlinedTextField(
-                    value = letter,
-                    onValueChange = { letter = it.uppercase().filter { character -> character in 'D'..'Z' }.takeLast(1) },
-                    label = { Text(stringResource(Res.string.explorer_drive_letter)) },
-                    singleLine = true
-                )
+                Box {
+                    TextButton(onClick = { available = freeLetters(); choosing = true }) {
+                        Text(if (letter.isEmpty()) stringResource(Res.string.no_drive_letters)
+                            else stringResource(Res.string.explorer_drive_letter) + " · " + letter + ":")
+                    }
+                    DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                        available.forEach { candidate ->
+                            DropdownMenuItem(text = { Text(candidate + ":") }, onClick = { letter = candidate; MountPreferences.letter = candidate.single(); choosing = false })
+                        }
+                    }
+                }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Switch(checked = writable, onCheckedChange = { writable = it })
                     Text(stringResource(Res.string.explorer_drive_writable))
+                }
+                var automatic by remember { mutableStateOf(MountPreferences.automatic) }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Switch(checked = automatic, onCheckedChange = { automatic = it; MountPreferences.automatic = it })
+                    Text(stringResource(Res.string.auto_mount_pc))
+                }
+                if (MountPreferences.launcher != null) {
+                    val scope = rememberCoroutineScope()
+                    var startup by remember { mutableStateOf<Boolean?>(null) }
+                    LaunchedEffect(Unit) { startup = withContext(Dispatchers.IO) { MountPreferences.startsWithWindows() } }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Switch(checked = startup == true, enabled = startup != null, onCheckedChange = { enabled ->
+                            startup = null
+                            scope.launch {
+                                startup = withContext(Dispatchers.IO) {
+                                    MountPreferences.setStartup(enabled)
+                                    MountPreferences.startsWithWindows()
+                                }
+                            }
+                        })
+                        Text(stringResource(Res.string.start_with_windows))
+                    }
                 }
                 if (writable) Text(stringResource(Res.string.explorer_drive_write_help))
             }

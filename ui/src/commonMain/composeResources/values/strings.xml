@@ -1169,4 +1169,19 @@
     <string name="storage_check_copies">Check duplicate files</string>
     <string name="storage_checking_copies">Checking…</string>
     <string name="storage_cleanup_result">Extra copies moved to trash: %1$d</string>
+    <string name="connections_title">Connections</string>
+    <string name="more_options_label">More options</string>
+    <string name="conversation_search">Search conversations</string>
+    <string name="only_mine">Only mine</string>
+    <string name="clear_selection_label">Clear selection</string>
+    <string name="copy_selected_count">Copy selected (%1$d)</string>
+    <string name="no_search_chats">No conversations match your search.</string>
+    <string name="no_drive_letters">No available drive letter</string>
+    <string name="quit_televault">Quit TeleVault</string>
+    <string name="auto_mount_pc">Mount the PC backup read-only at startup</string>
+    <string name="activity_title">Activity</string>
+    <string name="open_data_dir">Open data folder</string>
+    <string name="start_with_windows">Start with Windows in the system tray</string>
+    <string name="sync_checked_count">%1$s · %2$d messages checked in this run</string>
+    <string name="copy_path_preview">Copy destination: %1$s › Telegram › %2$s › File type</string>
 </resources>

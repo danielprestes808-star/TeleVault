@@ -102,6 +102,7 @@ fun AppNavHost(
         composable<Route.Storage> {
             UnderBottomBar {
                 com.drdisagree.teledrive.presentation.files.StorageBrowser(
+                    onGallery = { navController.navigateOnce(Route.Gallery) },
                     onOpen = { folder -> navController.navigateOnce(Route.Files(folder)) }
                 )
             }
@@ -181,7 +182,7 @@ fun AppNavHost(
             )
         }
         composable<Route.Transfers> {
-            TransfersScreen(onBack = { navController.popBackStackOnce() })
+            UnderBottomBar { TransfersScreen(onBack = { navController.popBackStackOnce() }) }
         }
         composable<Route.Search> {
             SearchScreen(

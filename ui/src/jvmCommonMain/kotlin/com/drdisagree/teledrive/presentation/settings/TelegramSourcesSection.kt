@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -52,6 +55,13 @@ internal fun TelegramSourcesSection(driveId: Long?, encrypted: Boolean) {
     var imported by remember { mutableStateOf<Int?>(null) }
     var failed by remember { mutableStateOf(false) }
 
+    var currentConversation by remember { mutableStateOf("") }
+    var checked by remember { mutableStateOf(0) }
+    val onPage: (String, Int) -> Unit = { title, count ->
+        currentConversation = title
+        checked += count
+    }
+
     suspend fun load() {
         registry.refresh()
         sources = telegram.listMediaSources()
@@ -63,6 +73,8 @@ internal fun TelegramSourcesSection(driveId: Long?, encrypted: Boolean) {
         busy = true
         failed = false
         imported = null
+        currentConversation = ""
+        checked = 0
         scope.launch {
             try {
                 action()
@@ -109,6 +121,7 @@ internal fun TelegramSourcesSection(driveId: Long?, encrypted: Boolean) {
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failed) Text(stringResource(Res.string.telegram_sources_failed), color = MaterialTheme.colorScheme.error)
+        if (currentConversation.isNotEmpty()) Text(stringResource(Res.string.sync_checked_count, currentConversation, checked))
         imported?.let { Text(stringResource(Res.string.telegram_sources_imported, it)) }
 
         Text(stringResource(Res.string.telegram_sources_already), style = MaterialTheme.typography.titleMedium)
@@ -156,7 +169,7 @@ internal fun TelegramSourcesSection(driveId: Long?, encrypted: Boolean) {
             )
             Button(enabled = !busy, onClick = { run {
                 imported = 0
-                registry.synchronize(driveId, sources, files) { imported = (imported ?: 0) + it }
+                registry.synchronize(driveId, sources, files, onPage) { imported = (imported ?: 0) + it }
             } }) {
                 Text(stringResource(Res.string.telegram_sources_new_files))
             }
@@ -164,20 +177,42 @@ internal fun TelegramSourcesSection(driveId: Long?, encrypted: Boolean) {
 
         Text(stringResource(Res.string.telegram_sources_available), style = MaterialTheme.typography.titleMedium)
         if (loaded && offered.isEmpty()) Text(stringResource(Res.string.telegram_sources_none_available))
-        for (source in offered) {
-            ListItem(
-                headlineContent = { Text(sourceTitle(source)) },
-                trailingContent = {
-                    TextButton(enabled = !busy && driveId != null && !encrypted, onClick = {
-                        run {
-                            val id = requireNotNull(driveId)
-                            registry.assign(source.chatId, id)
-                            imported = 0
-                            registry.synchronize(id, listOf(source), files) { imported = (imported ?: 0) + it }
-                        }
-                    }) { Text(stringResource(Res.string.telegram_sources_add)) }
+        if (offered.isNotEmpty()) {
+            var search by remember { mutableStateOf("") }
+            var chosen by remember(driveId) { mutableStateOf(emptySet<Long>()) }
+            val selected = offered.filter { it.chatId in chosen }
+            OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.conversation_search)) })
+            Row {
+                TextButton(enabled = !busy, onClick = {
+                    chosen = offered.filter { it.isSavedMessages || it.isOwnedChannel }.map { it.chatId }.toSet()
+                }) { Text(stringResource(Res.string.only_mine)) }
+                TextButton(enabled = !busy && selected.isNotEmpty(), onClick = { chosen = emptySet() }) {
+                    Text(stringResource(Res.string.clear_selection_label))
                 }
-            )
+            }
+            if (selected.isNotEmpty()) {
+                val first = selected.first()
+                Text(stringResource(Res.string.copy_path_preview, driveNames[driveId].orEmpty(), sourceTitle(first)))
+            }
+            Button(enabled = !busy && selected.isNotEmpty() && driveId != null && !encrypted, onClick = {
+                run {
+                    val id = requireNotNull(driveId)
+                    for (source in selected) registry.assign(source.chatId, id)
+                    imported = 0
+                    registry.synchronize(id, selected, files, onPage) { imported = (imported ?: 0) + it }
+                    chosen = emptySet()
+                }
+            }) { Text(stringResource(Res.string.copy_selected_count, selected.size)) }
+            val savedTitle = stringResource(Res.string.telegram_sources_saved)
+            val visible = offered.filter { (if (it.isSavedMessages) savedTitle else it.title).contains(search.trim(), true) }
+            if (visible.isEmpty()) Text(stringResource(Res.string.no_search_chats))
+            for (source in visible) {
+                ListItem(headlineContent = { Text(sourceTitle(source)) }, trailingContent = {
+                    Checkbox(checked = source.chatId in chosen, enabled = !busy && driveId != null && !encrypted,
+                        onCheckedChange = { chosen = if (it) chosen + source.chatId else chosen - source.chatId })
+                })
+            }
         }
     }
 }

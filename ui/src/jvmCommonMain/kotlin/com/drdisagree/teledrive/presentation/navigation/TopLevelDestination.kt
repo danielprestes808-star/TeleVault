@@ -5,17 +5,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.History
+import com.drdisagree.teledrive.resources.activity_title
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.nav_files
 import com.drdisagree.teledrive.resources.nav_gallery
 import com.drdisagree.teledrive.resources.nav_home
-import com.drdisagree.teledrive.resources.nav_settings
+import com.drdisagree.teledrive.resources.connections_title
 
 enum class TopLevelDestination(
     val route: Route,
@@ -30,6 +31,6 @@ enum class TopLevelDestination(
         Icons.AutoMirrored.Outlined.InsertDriveFile,
         Icons.AutoMirrored.Filled.InsertDriveFile
     ),
-    GALLERY(Route.Gallery, Res.string.nav_gallery, Icons.Outlined.Photo, Icons.Filled.Photo),
-    SETTINGS(Route.Settings, Res.string.nav_settings, Icons.Outlined.Settings, Icons.Filled.Settings)
+    SETTINGS(Route.Settings, Res.string.connections_title, Icons.Outlined.Settings, Icons.Filled.Settings),
+    ACTIVITY(Route.Transfers, Res.string.activity_title, Icons.Outlined.History, Icons.Filled.History)
 }

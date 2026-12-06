@@ -19,7 +19,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-internal fun StorageBrowser(onOpen: (String?) -> Unit, viewModel: HomeViewModel = koinViewModel()) {
+internal fun StorageBrowser(onGallery: () -> Unit, onOpen: (String?) -> Unit, viewModel: HomeViewModel = koinViewModel()) {
     val drives by viewModel.accountDrives.collectAsStateWithLifecycle()
     val account by viewModel.accountState.collectAsStateWithLifecycle()
     val busy by viewModel.findingDrives.collectAsStateWithLifecycle()
@@ -42,7 +42,10 @@ internal fun StorageBrowser(onOpen: (String?) -> Unit, viewModel: HomeViewModel 
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                Text(stringResource(Res.string.nav_files), style = MaterialTheme.typography.headlineSmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(Res.string.nav_files), style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClick = onGallery) { Text(stringResource(Res.string.nav_gallery)) }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((role, label) in listOf(DriveOrigin.MOBILE to Res.string.storage_phone,
                         DriveOrigin.COMPUTER to Res.string.storage_pc, DriveOrigin.UNCLASSIFIED to Res.string.storage_other)) {

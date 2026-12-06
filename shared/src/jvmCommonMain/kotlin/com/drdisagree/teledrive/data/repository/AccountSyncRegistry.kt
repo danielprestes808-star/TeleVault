@@ -83,6 +83,7 @@ class AccountSyncRegistry(
         driveId: Long,
         available: List<TelegramMediaSource>,
         files: FileRepository,
+        onPage: (String, Int) -> Unit = { _, _ -> },
         onCopied: (Int) -> Unit = {}
     ) = copying.withLock {
         val account = refresh()
@@ -100,6 +101,7 @@ class AccountSyncRegistry(
             var cursor = 0L
             do {
                 val page = telegram.fetchDocuments(source.sourceId, cursor, 50)
+                onPage(conversation.title, page.documents.size)
                 val newItems = page.documents.filter { it.messageId > previous }
                 val remoteIds = newItems.map { it.uniqueFileId }.filter(String::isNotBlank).distinct()
                 val alreadyStored = if (remoteIds.isEmpty()) mutableSetOf<String?>() else

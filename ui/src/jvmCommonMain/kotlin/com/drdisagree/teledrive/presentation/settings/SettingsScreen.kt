@@ -26,7 +26,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.TextButton
+import com.drdisagree.teledrive.resources.connections_title
+import com.drdisagree.teledrive.resources.more_options_label
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +58,7 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 colors = liftedTopAppBarColors(lifted),
-                title = { Text(stringResource(Res.string.settings)) },
+                title = { Text(stringResource(Res.string.connections_title)) },
                 navigationIcon = {
                     onBack?.let {
                         IconButton(onClick = it) {
@@ -83,8 +87,17 @@ fun SettingsScreen(
                 if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
                 if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
             }
+            var more by rememberSaveable { mutableStateOf(false) }
+            val connections = listOf(SettingsSectionType.PC_BACKUP, SettingsSectionType.BACKUP,
+                SettingsSectionType.TELEGRAM_SOURCES, SettingsSectionType.EXPLORER_DRIVE, SettingsSectionType.CONNECT_DESKTOP)
             SettingsGroup {
-                SettingsSectionType.entries.filterNot { it in hiddenSections }.forEach { section ->
+                connections.filterNot { it in hiddenSections }.forEach { section ->
+                    add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
+                }
+            }
+            TextButton(onClick = { more = !more }) { Text(stringResource(Res.string.more_options_label)) }
+            if (more) SettingsGroup {
+                SettingsSectionType.entries.filterNot { it in hiddenSections || it in connections }.forEach { section ->
                     add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
                 }
             }

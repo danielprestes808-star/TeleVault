@@ -4,8 +4,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
@@ -43,7 +46,11 @@ import com.drdisagree.teledrive.desktop.files.ExplorerMountController
 import com.drdisagree.teledrive.presentation.TeleDriveApp
 import com.drdisagree.teledrive.presentation.theme.systemDarkTheme
 import com.drdisagree.teledrive.resources.Res as SharedRes
-import com.drdisagree.teledrive.resources.app_name
+import com.drdisagree.teledrive.resources.*
+import com.drdisagree.teledrive.core.telegram.TelegramClient
+import com.drdisagree.teledrive.core.telegram.TelegramAuthState
+import com.drdisagree.teledrive.data.repository.DeviceBackupTarget
+import kotlinx.coroutines.withContext
 import java.awt.Dimension
 import javax.swing.JOptionPane
 import kotlin.system.exitProcess
@@ -60,7 +67,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.startKoin
 import org.koin.java.KoinJavaComponent.getKoin
 
-fun main() {
+fun main(args: Array<String>) {
     SafeLog.verbose = true
     startKoin {
         modules(desktopModule)
@@ -99,15 +106,50 @@ fun main() {
                 }
             )
         }
-        Window(
-            onCloseRequest = {
-                val controller = getKoin().get<ExplorerMountController>()
-                if (controller.state.value.letter != null) {
-                    windowState.isMinimized = true
-                } else {
-                    controller.close()
-                    exitApplication()
+        val controller = remember { getKoin().get<ExplorerMountController>() }
+        val mount by controller.state.collectAsState()
+        val isWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+        val trayEnabled = isWindows && java.awt.SystemTray.isSupported()
+        var visible by remember { mutableStateOf(!trayEnabled || "--tray" !in args) }
+        if (isWindows) {
+            val auth by getKoin().get<TelegramClient>().authState.collectAsState()
+            var attempted by remember { mutableStateOf(false) }
+            var destination by remember { mutableStateOf<Long?>(null) }
+            LaunchedEffect(auth) {
+                destination = if (auth == TelegramAuthState.Ready)
+                    withContext(Dispatchers.IO) { getKoin().get<DeviceBackupTarget>().resolve() } else null
+                val id = destination
+                if (id != null && !attempted) {
+                    attempted = true
+                    if (MountPreferences.automatic) controller.mount(id, MountPreferences.letter, false)
                 }
+            }
+            if (trayEnabled) {
+                fun showWindow() { visible = true; windowState.isMinimized = false }
+                Tray(icon = painterResource(Res.drawable.app_icon), tooltip = "TeleVault", onAction = ::showWindow) {
+                    Item("TeleVault", onClick = ::showWindow)
+                    if (mount.letter == null) {
+                        Item(stringResource(SharedRes.string.explorer_drive_mount), enabled = destination != null,
+                            onClick = { destination?.let { controller.mount(it, MountPreferences.letter, false) } })
+                    } else {
+                        Item(stringResource(SharedRes.string.explorer_drive_open), enabled = mount.ready,
+                            onClick = { runCatching { java.awt.Desktop.getDesktop().open(java.io.File("${mount.letter}:\\")) }.onFailure { showWindow() } })
+                        Item(stringResource(SharedRes.string.explorer_drive_unmount), onClick = controller::unmount)
+                    }
+                    Item(stringResource(SharedRes.string.open_data_dir), onClick = {
+                        runCatching { java.awt.Desktop.getDesktop().open(storagePaths.filesDir.parentFile) }.onFailure { showWindow() }
+                    })
+                    Separator()
+                    Item(stringResource(SharedRes.string.quit_televault), onClick = { controller.close(); exitApplication() })
+                }
+            }
+        }
+        Window(
+            visible = visible,
+            onCloseRequest = {
+                if (mount.letter != null && trayEnabled) visible = false
+                else if (mount.letter != null) windowState.isMinimized = true
+                else { controller.close(); exitApplication() }
             },
             title = stringResource(SharedRes.string.app_name),
             icon = painterResource(Res.drawable.app_icon),
